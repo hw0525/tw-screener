@@ -39,7 +39,12 @@ from datetime import date, timedelta
 import requests
 
 TWSE = "https://www.twse.com.tw/rwd/zh/"
-MOPS = "https://mops.twse.com.tw/nas/t21/sii/t21sc03_{roc}_{m}_0.html"
+# 觀測站改版後舊版移到 mopsov；兩個都試
+MOPS_URLS = [
+    "https://mopsov.twse.com.tw/nas/t21/sii/t21sc03_{roc}_{m}_0.html",
+    "https://mops.twse.com.tw/nas/t21/sii/t21sc03_{roc}_{m}_0.html",
+]
+REV_OPENAPI = "https://openapi.twse.com.tw/v1/opendata/t187ap05_L"  # 上市公司最新月份營收彙總
 ISIN = "https://isin.twse.com.tw/isin/C_public.jsp?strMode=2"
 FINMIND = "https://api.finmindtrade.com/api/v4/data"
 UA = {"User-Agent": "Mozilla/5.0 (tw-stock-screener)"}
@@ -62,6 +67,8 @@ class Http:
             self.last = time.time()
             try:
                 r = self.s.get(url, params=params, timeout=30)
+                if r.status_code == 404:
+                    return None  # 網址不存在，重試也沒用
                 if r.status_code in (403, 429, 503):
                     print(f"    伺服器暫時拒絕（{r.status_code}），休息 60 秒…")
                     time.sleep(60)
@@ -218,10 +225,18 @@ def collect_days(http, n_days, cache_dir, today):
 def fetch_revenue_month(http, y, m):
     import pandas as pd
 
-    r = http.get(MOPS.format(roc=y - 1911, m=m), as_json=False)
-    if r is None or r.status_code != 200:
-        return None
-    html = r.content.decode("cp950", errors="ignore")
+    for url in MOPS_URLS:
+        r = http.get(url.format(roc=y - 1911, m=m), as_json=False)
+        if r is not None and r.status_code == 200:
+            out = parse_revenue_html(r.content.decode("cp950", errors="ignore"))
+            if out:
+                return out
+    return None
+
+
+def parse_revenue_html(html):
+    import pandas as pd
+
     try:
         dfs = pd.read_html(io.StringIO(html))
     except ValueError:
@@ -230,7 +245,7 @@ def fetch_revenue_month(http, y, m):
     for df in dfs:
         cols = [" ".join(map(str, c)) if isinstance(c, tuple) else str(c) for c in df.columns]
         ic = next((i for i, c in enumerate(cols) if "公司代號" in c), None)
-        ir = next((i for i, c in enumerate(cols) if "當月營收" in c), None)
+        ir = next((i for i, c in enumerate(cols) if "當月營收" in c and "去年" not in c and "累計" not in c), None)
         if ic is None or ir is None:
             continue
         for row in df.itertuples(index=False):
@@ -244,6 +259,7 @@ def fetch_revenue_month(http, y, m):
 def collect_revenue(http, months, cache_dir, today):
     os.makedirs(os.path.join(cache_dir, "rev"), exist_ok=True)
     rev = {}
+    fails = 0
     y, m = today.year, today.month
     for _ in range(months):
         m -= 1
@@ -257,15 +273,54 @@ def collect_revenue(http, months, cache_dir, today):
             with open(path, encoding="utf-8") as fh:
                 rev[ym] = json.load(fh)
             continue
+        if os.path.exists(path):  # 之前由 OpenAPI 補進的部分資料
+            with open(path, encoding="utf-8") as fh:
+                rev[ym] = json.load(fh)
+        if fails >= 3:
+            continue
         print(f"  抓取 {ym} 月營收")
         data = fetch_revenue_month(http, y, m)
         if data is None:
-            print(f"    {ym} 月營收沒有取得（可能尚未公布，或觀測站網址變更）")
+            fails += 1
+            print(f"    {ym} 月營收沒有取得" + ("；觀測站連續取不到，改用證交所 OpenAPI" if fails >= 3 else ""))
             continue
+        fails = 0
         rev[ym] = data
         if final:
             with open(path, "w", encoding="utf-8") as fh:
                 json.dump(data, fh)
+
+    # 證交所 OpenAPI：最新月份的當月、上月、去年當月營收，可算年增率；每月累積成歷史
+    js = http.get(REV_OPENAPI)
+    if isinstance(js, list) and js:
+        keys = list(js[0].keys())
+        k = lambda *words: next((x for x in keys if all(w in x for w in words)), None)
+        kym, kc = k("資料年月"), k("公司代號")
+        kcur = next((x for x in keys if "當月營收" in x and "去年" not in x and "累計" not in x), None)
+        kprev = next((x for x in keys if "上月營收" in x and "比較" not in x), None)
+        kly = next((x for x in keys if "去年當月營收" in x), None)
+        added = 0
+        for row in js:
+            code = str(row.get(kc, "")).strip()
+            s = str(row.get(kym, "")).strip()
+            if not CODE_RE.match(code) or not s.isdigit() or len(s) < 4:
+                continue
+            ry, rm = int(s[:-2]) + 1911, int(s[-2:])
+            cur = f"{ry:04d}-{rm:02d}"
+            pm = f"{ry - (rm == 1):04d}-{(rm - 2) % 12 + 1:02d}"
+            ly = f"{ry - 1:04d}-{rm:02d}"
+            for ym, key in ((cur, kcur), (pm, kprev), (ly, kly)):
+                v = num(row.get(key)) if key else None
+                if v is not None:
+                    rev.setdefault(ym, {}).setdefault(code, v)
+                    added += 1
+        if added:
+            print(f"  OpenAPI 補入 {added} 筆月營收")
+            for ym, data in rev.items():
+                with open(os.path.join(cache_dir, "rev", ym + ".json"), "w", encoding="utf-8") as fh:
+                    json.dump(data, fh)
+    else:
+        print("  證交所 OpenAPI 月營收也沒有取得")
     return rev
 
 
