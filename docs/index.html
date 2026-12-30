@@ -68,6 +68,7 @@ aside{background:var(--panel);border:1px solid var(--line);border-radius:8px;dis
 .twohint b{font-weight:500}
 .presets{display:flex;flex-wrap:wrap;gap:6px}
 .presets button{font-size:.78rem;padding:4px 9px;border-radius:999px}
+.presets button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .lbl{font-size:.72rem;letter-spacing:.08em;color:var(--muted)}
 details{border-bottom:1px solid var(--line)}
 details:last-of-type{border-bottom:0}
@@ -232,7 +233,7 @@ tbody tr.fail td{opacity:.5}
           觀察名單中<b style="color:var(--right)">右側條件</b>今天全部成立 → 進場訊號。<br>
           <span class="side N">濾網</span>條件以今天為準，兩階段都要符合。
         </div>
-        <div class="lbl">快速套用</div>
+        <div class="lbl">快速套用（可同時選多組）</div>
         <div class="presets" id="presets"></div>
         <div class="lbl">顯示條件</div>
         <div class="seg" id="sidefilter">
@@ -394,7 +395,8 @@ try{const sv=JSON.parse(localStorage.getItem(KEY)||"null");if(sv&&sv.conds){for(
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}};
 
 let DATA=[],selected=null,sortKey="score",sortDir=-1,limit=300;
-let DATES=[],SECT_DATE=null,SECT_CACHE={},sectAll=false,indFilter=null;
+let DATES=[],SECT_DATE=null,SECT_CACHE={},sectAll=false;
+const indSel=new Set();const indOK=m=>!indSel.size||indSel.has(m.industry);
 let ALLD=[],ALLPOS={},SECT_IDX={},TECH_CACHE={};
 
 /* ---------- 族群強弱 ---------- */
@@ -470,14 +472,14 @@ function renderSectors(){
     rowsHtml=shown.map(s=>{
       const passN=isLast?ROWS.filter(o=>o.m.industry===s.name&&o.r.pass).length:null;
       const tag=s.idxAbove20==null?"":s.idxAbove20?`<span class="idxtag up">站上月線${s.idxAbove60?"・季線":""}</span>`:`<span class="idxtag down">月線之下</span>`;
-      return`<tr data-ind="${esc(s.name)}" class="${indFilter===s.name?"on":""}" tabindex="0">
+      return`<tr data-ind="${esc(s.name)}" class="${indSel.has(s.name)?"on":""}" tabindex="0">
         <td class="nmc">${esc(s.name)} <span class="mut" style="font-weight:400">${s.n}</span></td>
         <td>${lvChip(sectLevel(s.name,SECT_DATE))}</td>
         <td>${Math.round(s.score)}<span class="scorebar"><i style="width:${Math.round(s.score)}%"></i></span></td>
         ${TECH.map(t=>`<td>${heat(s.pr[t.k])}</td>`).join("")}
         <td style="text-align:left"><span style="display:inline-flex;align-items:center">${spark(s.name,SECT_DATE)}${tag}</span></td>
         <td>${passN==null?'<span class="mut">—</span>':passN?`<b>${passN}</b> 檔`:'<span class="mut">0</span>'}</td></tr>`}).join("");
-    document.getElementById("sectNote").textContent="強弱：技術分數 ≥ 70 且族群指數站上月線為強勢，≤ 30 且在月線之下為弱勢，其餘中性。技術分數＝成分股達成五項指標比例的平均（0～100）。族群指數＝成分股等權重指數，虛線為月線。「符合篩選」只在最新交易日顯示。點族群可篩選下方結果。";
+    document.getElementById("sectNote").textContent="強弱：技術分數 ≥ 70 且族群指數站上月線為強勢，≤ 30 且在月線之下為弱勢，其餘中性。技術分數＝成分股達成五項指標比例的平均（0～100）。族群指數＝成分股等權重指數，虛線為月線。「符合篩選」只在最新交易日顯示。點族群可篩選下方結果，可同時選多個，再點一次取消。";
   }else{
     const idx=DATES.indexOf(SECT_DATE),cur=sectStats(SECT_DATE),p5=DATES.slice(Math.max(0,idx-4),idx+1);
     const key=state.sectSort||"avg";
@@ -491,21 +493,21 @@ function renderSectors(){
       const strip=p5.map(d=>{const x=sectStats(d)[s.name];if(!x)return`<i title="${d}"></i>`;const a=Math.min(1,Math.abs(x.avg)/2.5)*.85+.15;
         return`<i title="${d}　${pct(x.avg)}" style="background:color-mix(in srgb,${x.avg>=0?"var(--up)":"var(--down)"} ${Math.round(a*100)}%,transparent)"></i>`}).join("");
       let st=0;for(let k=idx;k>=0;k--){const x=sectStats(DATES[k])[s.name];if(x&&x.avg>0)st++;else break}
-      return`<tr data-ind="${esc(s.name)}" class="${indFilter===s.name?"on":""}" tabindex="0">
+      return`<tr data-ind="${esc(s.name)}" class="${indSel.has(s.name)?"on":""}" tabindex="0">
         <td class="nmc">${esc(s.name)}</td><td>${lvChip(sectLevel(s.name,SECT_DATE))}</td><td class="${cls(s.avg)}">${pct(s.avg)}</td><td>${bar}</td>
         <td>${s.up} / ${s.n}<span class="mut">（${Math.round(s.upr*100)}%）</span></td><td><span class="strip">${strip}</span></td>
         <td>${st?st+" 日":"—"}</td><td><span style="font-family:var(--f-body)">${esc(s.lead.m.name)}</span> <span class="${cls(s.lead.v)}">${pct(s.lead.v)}</span></td></tr>`}).join("");
-    document.getElementById("sectNote").textContent="依證交所產業別分組，各股漲跌幅等權平均。強弱依「技術面」分頁的技術分數與族群指數判斷。點族群可篩選下方結果。";
+    document.getElementById("sectNote").textContent="依證交所產業別分組，各股漲跌幅等權平均。強弱依「技術面」分頁的技術分數與族群指數判斷。點族群可篩選下方結果，可同時選多個，再點一次取消。";
   }
   document.getElementById("sectBody").innerHTML=rowsHtml;
   const more=document.getElementById("sectMore");more.hidden=list.length<=12;more.textContent=sectAll?"只看前 12 個族群":`顯示全部 ${list.length} 個族群`;
-  document.querySelectorAll("#sectBody tr").forEach(tr=>{const go=()=>{indFilter=indFilter===tr.dataset.ind?null:tr.dataset.ind;renderSectors();renderSummaryFilter();limit=300;renderTable();if(indFilter&&isPhone())setView("res")};tr.onclick=go;tr.onkeydown=e=>{if(e.key==="Enter")go()}});
+  document.querySelectorAll("#sectBody tr").forEach(tr=>{const go=()=>{const k=tr.dataset.ind;if(indSel.has(k))indSel.delete(k);else indSel.add(k);renderSectors();renderSummaryFilter();limit=300;renderTable();if(isPhone()&&indSel.size)toast(`已選 ${indSel.size} 個族群：${[...indSel].join("、")}，按下方「篩選結果」查看`)};tr.onclick=go;tr.onkeydown=e=>{if(e.key==="Enter")go()}});
 }
 function renderSummaryFilter(){
-  const ch=document.getElementById("activeChips");ch.querySelector(".chip.ind")?.remove();if(!indFilter)return;
-  const all=ROWS.filter(o=>o.m.industry===indFilter),n=all.filter(o=>o.r.pass).length;
-  const s=document.createElement("span");s.className="chip ind";s.innerHTML=`族群：${esc(indFilter)}（${all.length} 檔，${n} 檔符合條件）`;
-  const b=document.createElement("button");b.textContent="✕";b.setAttribute("aria-label","清除族群篩選");b.onclick=()=>{indFilter=null;renderSectors();renderSummaryFilter();renderTable()};
+  const ch=document.getElementById("activeChips");ch.querySelector(".chip.ind")?.remove();if(!indSel.size)return;
+  const all=ROWS.filter(o=>indSel.has(o.m.industry)),n=all.filter(o=>o.r.pass).length;
+  const s=document.createElement("span");s.className="chip ind";s.innerHTML=`族群：${[...indSel].map(esc).join("、")}（${all.length} 檔，${n} 檔符合條件）`;
+  const b=document.createElement("button");b.textContent="✕";b.setAttribute("aria-label","清除族群篩選");b.onclick=()=>{indSel.clear();renderSectors();renderSummaryFilter();renderTable()};
   s.append(b);ch.prepend(s);
 }
 
@@ -568,19 +570,34 @@ function renderPanel(){
     items.forEach(it=>{
       const st=state.conds[it.id];const row=document.createElement("div");row.className="cond";
       const cb=document.createElement("input");cb.type="checkbox";cb.id="c-"+it.id;cb.checked=st.on;
-      cb.onchange=()=>{st.on=cb.checked;save();updateCounts();run()};
+      cb.onchange=()=>{st.on=cb.checked;clearPresetMark();save();updateCounts();run()};
       const t=document.createElement("label");t.className="t";t.htmlFor=cb.id;
       const tag=document.createElement("span");tag.className="side "+it.side;tag.textContent=SIDE[it.side];t.append(tag);
       it.t.split(/(\{\w+\})/).forEach(part=>{const mm=part.match(/^\{(\w+)\}$/);if(!mm){t.append(part);return}
         const k=mm[1];const inp=document.createElement("input");inp.type="number";inp.className="num";inp.id=`p-${it.id}-${k}`;inp.value=st.p[k];inp.step=String(st.p[k]).includes(".")?"0.1":"1";
-        inp.oninput=()=>{const v=parseFloat(inp.value);if(!isNaN(v)){st.p[k]=v;if(!st.on){st.on=true;cb.checked=true;updateCounts()}save();run()}};
+        inp.oninput=()=>{const v=parseFloat(inp.value);if(!isNaN(v)){st.p[k]=v;if(!st.on){st.on=true;cb.checked=true;updateCounts()}clearPresetMark();save();run()}};
         t.append(inp)});
       row.append(cb,t);list.append(row)});
     det.append(list);box.append(det)});
   updateCounts();
 }
 function updateCounts(){document.querySelectorAll("#groups details").forEach(d=>{const g=G.find(x=>x.g===d.dataset.g);const on=g.items.filter(it=>state.conds[it.id].on).length;const c=d.querySelector(".cnt");c.textContent=on+"/"+g.items.length;c.classList.toggle("on",on>0)})}
-function renderPresets(){const b=document.getElementById("presets");PRESETS.forEach(p=>{const x=document.createElement("button");x.textContent=p.name;x.onclick=()=>{ALL.forEach(c=>{state.conds[c.id]={on:!!p.on[c.id],p:{...c.p,...(p.on[c.id]||{})}}});if(p.mode)state.mode=p.mode;if(p.W)state.W=p.W;syncMode();save();renderPanel();run();toast("已套用：「"+p.name+"」")};b.append(x)})}
+/* 快速套用可以同時選多組：所選組合的條件全部勾上（同一條件以後選的數值為準） */
+function applyPresets(){
+  const act=PRESETS.filter(p=>(state.presets||[]).includes(p.name));
+  ALL.forEach(c=>state.conds[c.id]={on:false,p:{...c.p}});
+  act.forEach(p=>{for(const id in p.on)state.conds[id]={on:true,p:{...state.conds[id].p,...p.on[id]}}});
+  const two=act.find(p=>p.mode==="two");state.mode=two?"two":"all";if(two&&two.W)state.W=two.W;
+}
+function markPresets(){document.querySelectorAll("#presets button").forEach(x=>x.setAttribute("aria-pressed",(state.presets||[]).includes(x.dataset.name)?"true":"false"))}
+function clearPresetMark(){if((state.presets||[]).length){state.presets=[];markPresets()}}
+function renderPresets(){const b=document.getElementById("presets");PRESETS.forEach(p=>{const x=document.createElement("button");x.textContent=p.name;x.dataset.name=p.name;
+  x.onclick=()=>{
+    if(!Object.keys(p.on).length){state.presets=[];applyPresets();toast("已清除全部條件")}
+    else{const cur=new Set(state.presets||[]);if(cur.has(p.name))cur.delete(p.name);else cur.add(p.name);state.presets=[...cur];applyPresets();
+      toast(state.presets.length?`已套用 ${state.presets.length} 組：${state.presets.join(" ＋ ")}`:"已取消套用")}
+    markPresets();syncMode();save();renderPanel();run()};
+  b.append(x)});markPresets()}
 function syncMode(){document.getElementById("mode-"+state.mode).checked=true;document.getElementById("minN").value=state.minN;document.getElementById("lookW").value=state.W;document.getElementById("showAll").checked=state.showAll;document.getElementById("sf-"+state.sideF).checked=true;document.getElementById("twohint").hidden=state.mode!=="two"}
 
 /* ---------- 結果表 ---------- */
@@ -619,7 +636,7 @@ function renderTable(){
   COLS.forEach(c=>{const e=document.createElement("th");e.textContent=(c.k==="score"&&state.mode==="two"?"狀態":c.t)+(sortKey===c.k?(sortDir>0?" ↑":" ↓"):"");if(sortKey===c.k)e.className="sorted";e.tabIndex=0;
     const go=()=>{if(sortKey===c.k)sortDir=-sortDir;else{sortKey=c.k;sortDir=c.k==="id"?1:-1}renderTable()};e.onclick=go;e.onkeydown=ev=>{if(ev.key==="Enter")go()};th.append(e)});
   const col=COLS.find(c=>c.k===sortKey);const n=enabled().length;
-  let rows=indFilter?ROWS.filter(o=>o.m.industry===indFilter):ROWS.filter(o=>state.showAll||o.r.pass);
+  let rows=indSel.size?ROWS.filter(o=>indOK(o.m)):ROWS.filter(o=>state.showAll||o.r.pass);
   rows.sort((a,b)=>{if(a.r.pass!==b.r.pass)return a.r.pass?-1:1;const x=col.v(a.m,a.r),y=col.v(b.m,b.r);if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;return (x>y?1:x<y?-1:0)*sortDir});
   const shown=rows.slice(0,limit);
   const tb=document.getElementById("tbody");
@@ -695,7 +712,7 @@ function revChart(m){
 }
 
 /* ---------- 載入與匯出 ---------- */
-function load(stocks,meta){DATA=stocks.filter(s=>s.px&&s.px.length>30).map(analyze);selected=null;indFilter=null;SECT_CACHE={};TECH_CACHE={};buildSectorIndex();
+function load(stocks,meta){DATA=stocks.filter(s=>s.px&&s.px.length>30).map(analyze);selected=null;indSel.clear();SECT_CACHE={};TECH_CACHE={};buildSectorIndex();
   const ds=new Set();DATA.forEach(m=>m.dates.slice(-21).forEach(d=>ds.add(d)));DATES=[...ds].sort().slice(-20);SECT_DATE=DATES[DATES.length-1]||null;renderSectors();
   const src=document.getElementById("src");src.textContent=meta.label;src.classList.toggle("sample",!!meta.sample);
   document.getElementById("detail").hidden=true;run()}
@@ -724,7 +741,7 @@ function toast(t){const d=document.createElement("div");d.className="toast";d.te
   b.onclick=async()=>{const en=enabled();const two=state.mode==="two";
     const head=["代號","名稱","產業","族群強弱","族群技術分數","收盤","漲跌%","營收年增%","累計年增%","投信5日(張)","K","D","RSI","MACD柱",two?"狀態":"符合數",...(two?["左側訊號日"]:[]),...en.map(c=>SIDE[c.side]+"："+label(c))];
     const q=v=>{const s=v==null?"":String(v);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
-    const rows=ROWS.filter(o=>o.r.pass&&(!indFilter||o.m.industry===indFilter)).map(({m,r})=>{const SL=sectLevel(m.industry);return[m.id,m.name,m.industry,SL?LV[SL.level]:"",SL?Math.round(SL.score):"",fx(m.close),fx(m.chg),fx(m.yoy,1),fx(m.cumYoy,1),sumWin(m.it,m.L,5),fx(last(m.K),1),fx(last(m.D),1),fx(last(m.rsi),1),fx(last(m.osc),3),
+    const rows=ROWS.filter(o=>o.r.pass&&indOK(o.m)).map(({m,r})=>{const SL=sectLevel(m.industry);return[m.id,m.name,m.industry,SL?LV[SL.level]:"",SL?Math.round(SL.score):"",fx(m.close),fx(m.chg),fx(m.yoy,1),fx(m.cumYoy,1),sumWin(m.it,m.L,5),fx(last(m.K),1),fx(last(m.D),1),fx(last(m.rsi),1),fx(last(m.osc),3),
       two?(r.status==="entry"?"進場訊號":"觀察中"):r.score,...(two?[r.hit>=0?m.dates[r.hit]:""]:[]),...en.map(c=>(two&&c.side==="L"?r.lres[c.id]:r.res[c.id])?"Y":"")]});
     const csv="﻿"+[head,...rows].map(r=>r.map(q).join(",")).join("\n");
     try{await dl.save({filename:`tw_screener_${new Date().toISOString().slice(0,10)}.csv`,data:csv});toast("已存檔")}
