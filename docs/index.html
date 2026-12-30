@@ -138,6 +138,11 @@ tbody tr.fail td{opacity:.5}
 .sh select{font:inherit;font-size:.85rem;font-family:var(--f-num);padding:4px 6px;border:1px solid var(--line);border-radius:5px;background:var(--panel);color:var(--ink)}
 .sh .seg{margin-left:auto}
 .sh .seg.tabs{margin-left:0}
+.lv{display:inline-block;font-family:var(--f-body);font-size:.75rem;font-weight:500;padding:1px 8px;border-radius:999px;white-space:nowrap}
+.lv.strong{background:color-mix(in srgb,var(--up) 15%,transparent);color:var(--up)}
+.lv.weak{background:color-mix(in srgb,var(--down) 15%,transparent);color:var(--down)}
+.lv.neutral{background:var(--soft);color:var(--muted)}
+.lvrank{font-size:.72rem;color:var(--muted);margin-left:4px}
 .heat{border-radius:4px;padding:2px 6px}
 .spark{display:block}
 .idxtag{font-family:var(--f-body);font-size:.75rem;margin-left:6px}
@@ -183,8 +188,11 @@ tbody tr.fail td{opacity:.5}
   .mnav button b{font-family:var(--f-num);font-size:.95rem;font-weight:500;color:inherit}
   .mnav button[aria-current="page"]{color:var(--accent);background:var(--accent-soft)}
   .tablebox table{min-width:0}
-  .tablebox th:nth-child(5),.tablebox td:nth-child(5),.tablebox th:nth-child(6),.tablebox td:nth-child(6),
-  .tablebox th:nth-child(7),.tablebox td:nth-child(7),.tablebox th:nth-child(8),.tablebox td:nth-child(8){display:none}
+  .tablebox th:nth-child(6),.tablebox td:nth-child(6),.tablebox th:nth-child(7),.tablebox td:nth-child(7),
+  .tablebox th:nth-child(8),.tablebox td:nth-child(8),.tablebox th:nth-child(9),.tablebox td:nth-child(9){display:none}
+  .tablebox .lvrank{display:none}
+  .tablebox th:nth-child(2),.tablebox td:nth-child(2){display:none}
+  .tablebox td .nm{white-space:normal;max-width:7.5em}
   .tablebox th,.tablebox td{padding:9px 8px}
   .tablebox .score{display:none}
   .tog{margin-left:0}
@@ -437,6 +445,16 @@ function spark(name,d){
   return`<svg class="spark" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path d="${path(ma)}" fill="none" stroke="var(--ma20)" stroke-width="1" stroke-dasharray="2 2"/><path d="${path(v)}" fill="none" stroke="${up?"var(--up)":"var(--down)"}" stroke-width="1.5"/></svg>`;
 }
 const heat=p=>`<span class="heat" style="background:color-mix(in srgb,var(--up) ${Math.round(p*45)}%,transparent)">${Math.round(p*100)}%</span>`;
+/* 族群強弱：技術分數 ≥ 60 且族群指數站上月線＝強勢；≤ 40 且在月線之下＝弱勢；其餘中性 */
+const STRONG=60,WEAK=40;
+function sectLevel(name,d){
+  const cur=sectTech(d||DATES[DATES.length-1]),x=cur[name];if(!x)return null;
+  const level=x.score>=STRONG&&x.idxAbove20!==false?"strong":x.score<=WEAK&&x.idxAbove20!==true?"weak":"neutral";
+  const all=Object.values(cur),rank=all.filter(o=>o.score>x.score).length+1;
+  return{level,score:x.score,rank,total:all.length};
+}
+const LV={strong:"強勢",neutral:"中性",weak:"弱勢"};
+const lvChip=(L,full)=>L?`<span class="lv ${L.level}">${LV[L.level]}${full?` ${Math.round(L.score)}`:""}</span>`:'<span class="mut">—</span>';
 function renderSectors(){
   const box=document.getElementById("sectors");if(!DATES.length){box.hidden=true;return}box.hidden=false;
   const tech=state.sectTab==="tech";
@@ -447,24 +465,25 @@ function renderSectors(){
   if(tech){
     const cur=sectTech(SECT_DATE),isLast=SECT_DATE===DATES[DATES.length-1];
     list=Object.values(cur).sort((a,b)=>b.score-a.score);
-    document.getElementById("sectHead").innerHTML=`<tr><th>族群</th><th>技術分數</th>${TECH.map(t=>`<th>${t.t}</th>`).join("")}<th>族群指數 · 近 60 日</th><th>符合篩選</th></tr>`;
+    document.getElementById("sectHead").innerHTML=`<tr><th>族群</th><th>強弱</th><th>技術分數</th>${TECH.map(t=>`<th>${t.t}</th>`).join("")}<th>族群指數 · 近 60 日</th><th>符合篩選</th></tr>`;
     const shown=sectAll?list:list.slice(0,12);
     rowsHtml=shown.map(s=>{
       const passN=isLast?ROWS.filter(o=>o.m.industry===s.name&&o.r.pass).length:null;
       const tag=s.idxAbove20==null?"":s.idxAbove20?`<span class="idxtag up">站上月線${s.idxAbove60?"・季線":""}</span>`:`<span class="idxtag down">月線之下</span>`;
       return`<tr data-ind="${esc(s.name)}" class="${indFilter===s.name?"on":""}" tabindex="0">
         <td class="nmc">${esc(s.name)} <span class="mut" style="font-weight:400">${s.n}</span></td>
+        <td>${lvChip(sectLevel(s.name,SECT_DATE))}</td>
         <td>${Math.round(s.score)}<span class="scorebar"><i style="width:${Math.round(s.score)}%"></i></span></td>
         ${TECH.map(t=>`<td>${heat(s.pr[t.k])}</td>`).join("")}
         <td style="text-align:left"><span style="display:inline-flex;align-items:center">${spark(s.name,SECT_DATE)}${tag}</span></td>
         <td>${passN==null?'<span class="mut">—</span>':passN?`<b>${passN}</b> 檔`:'<span class="mut">0</span>'}</td></tr>`}).join("");
-    document.getElementById("sectNote").textContent="技術分數＝成分股達成五項指標比例的平均（0～100）。族群指數＝成分股等權重指數，虛線為月線。「符合篩選」只在最新交易日顯示。點族群可篩選下方結果。";
+    document.getElementById("sectNote").textContent="強弱：技術分數 ≥ 60 且族群指數站上月線為強勢，≤ 40 且在月線之下為弱勢，其餘中性。技術分數＝成分股達成五項指標比例的平均（0～100）。族群指數＝成分股等權重指數，虛線為月線。「符合篩選」只在最新交易日顯示。點族群可篩選下方結果。";
   }else{
     const idx=DATES.indexOf(SECT_DATE),cur=sectStats(SECT_DATE),p5=DATES.slice(Math.max(0,idx-4),idx+1);
     const key=state.sectSort||"avg";
     list=Object.values(cur).sort((a,b)=>b[key]-a[key]||b.avg-a.avg);
     const mx=Math.max(1,...list.map(s=>Math.abs(s.avg)));
-    document.getElementById("sectHead").innerHTML=`<tr><th>族群</th><th style="text-align:center">平均漲跌</th><th></th><th>上漲 / 家數</th><th>近 5 日</th><th>連漲</th><th>領漲股</th></tr>`;
+    document.getElementById("sectHead").innerHTML=`<tr><th>族群</th><th>強弱</th><th style="text-align:center">平均漲跌</th><th></th><th>上漲 / 家數</th><th>近 5 日</th><th>連漲</th><th>領漲股</th></tr>`;
     const shown=sectAll?list:list.slice(0,12);
     rowsHtml=shown.map(s=>{
       const w=Math.abs(s.avg)/mx*50;
@@ -473,10 +492,10 @@ function renderSectors(){
         return`<i title="${d}　${pct(x.avg)}" style="background:color-mix(in srgb,${x.avg>=0?"var(--up)":"var(--down)"} ${Math.round(a*100)}%,transparent)"></i>`}).join("");
       let st=0;for(let k=idx;k>=0;k--){const x=sectStats(DATES[k])[s.name];if(x&&x.avg>0)st++;else break}
       return`<tr data-ind="${esc(s.name)}" class="${indFilter===s.name?"on":""}" tabindex="0">
-        <td class="nmc">${esc(s.name)}</td><td class="${cls(s.avg)}">${pct(s.avg)}</td><td>${bar}</td>
+        <td class="nmc">${esc(s.name)}</td><td>${lvChip(sectLevel(s.name,SECT_DATE))}</td><td class="${cls(s.avg)}">${pct(s.avg)}</td><td>${bar}</td>
         <td>${s.up} / ${s.n}<span class="mut">（${Math.round(s.upr*100)}%）</span></td><td><span class="strip">${strip}</span></td>
         <td>${st?st+" 日":"—"}</td><td><span style="font-family:var(--f-body)">${esc(s.lead.m.name)}</span> <span class="${cls(s.lead.v)}">${pct(s.lead.v)}</span></td></tr>`}).join("");
-    document.getElementById("sectNote").textContent="依證交所產業別分組，各股漲跌幅等權平均。點族群可篩選下方結果。";
+    document.getElementById("sectNote").textContent="依證交所產業別分組，各股漲跌幅等權平均。強弱依「技術面」分頁的技術分數與族群指數判斷。點族群可篩選下方結果。";
   }
   document.getElementById("sectBody").innerHTML=rowsHtml;
   const more=document.getElementById("sectMore");more.hidden=list.length<=12;more.textContent=sectAll?"只看前 12 個族群":`顯示全部 ${list.length} 個族群`;
@@ -571,6 +590,7 @@ const COLS=[
  {k:"close",t:"收盤",v:m=>m.close},
  {k:"chg",t:"漲跌",v:m=>m.chg},
  {k:"yoy",t:"營收年增",v:m=>m.yoy},
+ {k:"sect",t:"族群強弱",v:m=>{const L=sectLevel(m.industry);return L?L.score:null}},
  {k:"it5",t:"投信 5 日",v:m=>sumWin(m.it,m.L,5)},
  {k:"k",t:"K / D",v:m=>last(m.K)},
  {k:"rsi",t:"RSI",v:m=>last(m.rsi)},
@@ -610,7 +630,7 @@ function renderTable(){
     return `<tr data-id="${esc(m.id)}" class="${r.pass?"":"fail"} ${selected===m.id?"sel":""}" tabindex="0">
     <td>${esc(m.id)}<span class="nm">${esc(m.name)} · ${esc(m.industry)}</span></td>
     <td>${fx(m.close)}</td><td class="${cls(m.chg)}">${pct(m.chg)}</td>
-    <td class="${cls(m.yoy)}">${pct(m.yoy)}</td><td class="${cls(it5)}">${fmtN(it5)}</td>
+    <td class="${cls(m.yoy)}">${pct(m.yoy)}</td><td>${(L=>L?`${lvChip(L)}<span class="lvrank">${L.rank}/${L.total}</span>`:'<span class="mut">—</span>')(sectLevel(m.industry))}</td><td class="${cls(it5)}">${fmtN(it5)}</td>
     <td>${fx(last(m.K),0)} / ${fx(last(m.D),0)}</td><td>${fx(last(m.rsi),1)}</td>
     <td class="${cls(last(m.osc))}">${fx(last(m.osc))}</td><td>${st}</td></tr>`}).join("");
   document.getElementById("empty").hidden=rows.length>0;
@@ -625,7 +645,8 @@ function renderDetail(id){
   const {m,r}=o;box.hidden=false;const two=state.mode==="two";
   const it10=sumWin(m.it,m.L,10),fi10=sumWin(m.fi,m.L,10);
   const mg=m.L>=10&&m.mg[m.L-10]&&m.mg[m.L]!=null?(m.mg[m.L]/m.mg[m.L-10]-1)*100:null;
-  const stats=[["資料日期",m.dates[m.L]||"—"],["最新營收月份",m.revMonth||"—"],["單月營收年增",pct(m.yoy)],["累計營收年增",pct(m.cumYoy)],["連續年增月數",m.streak!=null?m.streak+" 個月":"—"],
+  const SL=sectLevel(m.industry);
+  const stats=[["資料日期",m.dates[m.L]||"—"],["族群強弱",SL?`${LV[SL.level]}（${Math.round(SL.score)} 分，第 ${SL.rank}/${SL.total}）`:"—"],["最新營收月份",m.revMonth||"—"],["單月營收年增",pct(m.yoy)],["累計營收年增",pct(m.cumYoy)],["連續年增月數",m.streak!=null?m.streak+" 個月":"—"],
     ["投信 10 日",fmtN(it10)+" 張"],["外資 10 日",fmtN(fi10)+" 張"],["融資 10 日",pct(mg)],["MA20 / MA60",fx(last(m.ma20),1)+" / "+fx(last(m.ma60),1)],["DIF / MACD",fx(last(m.dif))+" / "+fx(last(m.dea))]];
   const chips=enabled().map(c=>{const pass=two&&c.side==="L"?!!r.lres[c.id]:r.res[c.id];
     const when=two&&c.side==="L"?(pass?`（${m.dates[r.hit]}）`:`（近 ${state.W} 日未出現）`):"";
@@ -701,10 +722,10 @@ function toast(t){const d=document.createElement("div");d.className="toast";d.te
   const dl=window.claude?.use?await window.claude.use("downloads"):{save:async({filename,data})=>{const u=URL.createObjectURL(new Blob([data],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=u;a.download=filename;a.hidden=true;document.body.append(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(u)},5000)}};
   if(!dl)return;const b=document.getElementById("export");b.hidden=false;
   b.onclick=async()=>{const en=enabled();const two=state.mode==="two";
-    const head=["代號","名稱","產業","收盤","漲跌%","營收年增%","累計年增%","投信5日(張)","K","D","RSI","MACD柱",two?"狀態":"符合數",...(two?["左側訊號日"]:[]),...en.map(c=>SIDE[c.side]+"："+label(c))];
+    const head=["代號","名稱","產業","族群強弱","族群技術分數","收盤","漲跌%","營收年增%","累計年增%","投信5日(張)","K","D","RSI","MACD柱",two?"狀態":"符合數",...(two?["左側訊號日"]:[]),...en.map(c=>SIDE[c.side]+"："+label(c))];
     const q=v=>{const s=v==null?"":String(v);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
-    const rows=ROWS.filter(o=>o.r.pass&&(!indFilter||o.m.industry===indFilter)).map(({m,r})=>[m.id,m.name,m.industry,fx(m.close),fx(m.chg),fx(m.yoy,1),fx(m.cumYoy,1),sumWin(m.it,m.L,5),fx(last(m.K),1),fx(last(m.D),1),fx(last(m.rsi),1),fx(last(m.osc),3),
-      two?(r.status==="entry"?"進場訊號":"觀察中"):r.score,...(two?[r.hit>=0?m.dates[r.hit]:""]:[]),...en.map(c=>(two&&c.side==="L"?r.lres[c.id]:r.res[c.id])?"Y":"")]);
+    const rows=ROWS.filter(o=>o.r.pass&&(!indFilter||o.m.industry===indFilter)).map(({m,r})=>{const SL=sectLevel(m.industry);return[m.id,m.name,m.industry,SL?LV[SL.level]:"",SL?Math.round(SL.score):"",fx(m.close),fx(m.chg),fx(m.yoy,1),fx(m.cumYoy,1),sumWin(m.it,m.L,5),fx(last(m.K),1),fx(last(m.D),1),fx(last(m.rsi),1),fx(last(m.osc),3),
+      two?(r.status==="entry"?"進場訊號":"觀察中"):r.score,...(two?[r.hit>=0?m.dates[r.hit]:""]:[]),...en.map(c=>(two&&c.side==="L"?r.lres[c.id]:r.res[c.id])?"Y":"")]});
     const csv="﻿"+[head,...rows].map(r=>r.map(q).join(",")).join("\n");
     try{await dl.save({filename:`tw_screener_${new Date().toISOString().slice(0,10)}.csv`,data:csv});toast("已存檔")}
     catch(e){if(e&&e.code!=="declined")toast("無法匯出："+(e.message||e.code))}}})();
