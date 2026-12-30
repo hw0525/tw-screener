@@ -445,8 +445,8 @@ function spark(name,d){
   return`<svg class="spark" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path d="${path(ma)}" fill="none" stroke="var(--ma20)" stroke-width="1" stroke-dasharray="2 2"/><path d="${path(v)}" fill="none" stroke="${up?"var(--up)":"var(--down)"}" stroke-width="1.5"/></svg>`;
 }
 const heat=p=>`<span class="heat" style="background:color-mix(in srgb,var(--up) ${Math.round(p*45)}%,transparent)">${Math.round(p*100)}%</span>`;
-/* 族群強弱：技術分數 ≥ 60 且族群指數站上月線＝強勢；≤ 40 且在月線之下＝弱勢；其餘中性 */
-const STRONG=60,WEAK=40;
+/* 族群強弱：技術分數 ≥ 70 且族群指數站上月線＝強勢；≤ 30 且在月線之下＝弱勢；其餘中性 */
+const STRONG=70,WEAK=30;
 function sectLevel(name,d){
   const cur=sectTech(d||DATES[DATES.length-1]),x=cur[name];if(!x)return null;
   const level=x.score>=STRONG&&x.idxAbove20!==false?"strong":x.score<=WEAK&&x.idxAbove20!==true?"weak":"neutral";
@@ -477,7 +477,7 @@ function renderSectors(){
         ${TECH.map(t=>`<td>${heat(s.pr[t.k])}</td>`).join("")}
         <td style="text-align:left"><span style="display:inline-flex;align-items:center">${spark(s.name,SECT_DATE)}${tag}</span></td>
         <td>${passN==null?'<span class="mut">—</span>':passN?`<b>${passN}</b> 檔`:'<span class="mut">0</span>'}</td></tr>`}).join("");
-    document.getElementById("sectNote").textContent="強弱：技術分數 ≥ 60 且族群指數站上月線為強勢，≤ 40 且在月線之下為弱勢，其餘中性。技術分數＝成分股達成五項指標比例的平均（0～100）。族群指數＝成分股等權重指數，虛線為月線。「符合篩選」只在最新交易日顯示。點族群可篩選下方結果。";
+    document.getElementById("sectNote").textContent="強弱：技術分數 ≥ 70 且族群指數站上月線為強勢，≤ 30 且在月線之下為弱勢，其餘中性。技術分數＝成分股達成五項指標比例的平均（0～100）。族群指數＝成分股等權重指數，虛線為月線。「符合篩選」只在最新交易日顯示。點族群可篩選下方結果。";
   }else{
     const idx=DATES.indexOf(SECT_DATE),cur=sectStats(SECT_DATE),p5=DATES.slice(Math.max(0,idx-4),idx+1);
     const key=state.sectSort||"avg";
