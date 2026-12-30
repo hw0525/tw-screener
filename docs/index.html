@@ -4,9 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="用月營收、籌碼、均線量能、KD、RSI、MACD 條件篩選台股，含每日族群強弱、族群技術面與左右側兩階段模式。">
-<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px/1.5 system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px/1.5 system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}
+</style>
 <title>台股領先指標篩選器</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0d5a87">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="台股篩選">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700&display=swap">
 <style>
 /* Layout: 左側條件面板 + 右側結果表；手機改為上下堆疊。台股慣例：紅漲綠跌；左側交易＝藍、右側交易＝琥珀 */
@@ -47,6 +56,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible,.btn:focus-within
 #file{position:absolute;opacity:0;width:1px;height:1px}
 .grid{display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;align-items:start}
 @media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+
 aside{background:var(--panel);border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column}
 .mode{padding:12px 14px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
 .seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
@@ -155,6 +165,33 @@ tbody tr.fail td{opacity:.5}
 .chip.ind button{border:0;background:none;padding:0;color:inherit;font-size:.8rem;cursor:pointer}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:6px;font-size:.85rem;z-index:20;max-width:calc(100% - 32px)}
 @media (prefers-reduced-motion:no-preference){tbody tr{transition:background .12s}}
+.mnav{display:none}
+.iosHint{display:flex;align-items:center;gap:10px;background:var(--accent-soft);color:var(--ink);border-radius:8px;padding:10px 12px;font-size:.85rem}
+.iosHint button{margin-left:auto;padding:3px 8px;font-size:.8rem}
+@media (max-width:760px){
+  h1{font-size:1.3rem}
+  .wrap{padding-block:12px calc(76px + env(safe-area-inset-bottom,0px));gap:12px}
+  header .actions{width:100%}
+  header .actions .btn,header .actions button{flex:1;justify-content:center}
+  header .actions .btn.primary{display:none}
+  body[data-mv="sect"] #panel,body[data-mv="sect"] main>:not(#sectors){display:none!important}
+  body[data-mv="res"] #panel,body[data-mv="res"] #sectors{display:none!important}
+  body[data-mv="cond"] main{display:none!important}
+  .mnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:15;background:var(--panel);border-top:1px solid var(--line);
+    padding:6px max(8px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px))}
+  .mnav button{flex:1;flex-direction:column;gap:2px;border:0;background:none;color:var(--muted);font-size:.78rem;padding:6px 4px;border-radius:8px}
+  .mnav button b{font-family:var(--f-num);font-size:.95rem;font-weight:500;color:inherit}
+  .mnav button[aria-current="page"]{color:var(--accent);background:var(--accent-soft)}
+  .tablebox table{min-width:0}
+  .tablebox th:nth-child(5),.tablebox td:nth-child(5),.tablebox th:nth-child(6),.tablebox td:nth-child(6),
+  .tablebox th:nth-child(7),.tablebox td:nth-child(7),.tablebox th:nth-child(8),.tablebox td:nth-child(8){display:none}
+  .tablebox th,.tablebox td{padding:9px 8px}
+  .tablebox .score{display:none}
+  .tog{margin-left:0}
+  .summary .chips{display:none}
+  .summary .chips:has(.chip.ind){display:flex}
+  .summary .chips:has(.chip.ind) .chip:not(.ind){display:none}
+}
 </style>
 
 </head>
@@ -168,8 +205,10 @@ tbody tr.fail td{opacity:.5}
     <div class="actions">
       <label class="btn primary">載入資料（stock_data.json）<input id="file" type="file" accept=".json,application/json"></label>
       <button id="export" hidden>匯出結果 CSV</button>
+      <button id="install" hidden>安裝到手機</button>
     </div>
   </header>
+  <div class="iosHint" id="iosHint" hidden><span>iPhone 安裝方式：點 Safari 下方的「分享」按鈕，再選「加入主畫面」。</span><button id="iosHintX">知道了</button></div>
 
   <div class="grid">
     <aside id="panel">
@@ -240,6 +279,11 @@ tbody tr.fail td{opacity:.5}
   </div>
 </div>
 
+<nav class="mnav" aria-label="切換頁面">
+  <button data-mv="sect">族群</button>
+  <button data-mv="res"><b id="mnCount">0</b>篩選結果</button>
+  <button data-mv="cond"><b id="mnCond">0</b>條件</button>
+</nav>
 <script>
 /* ---------- 指標計算（皆只用到當日以前的資料，可在任一天回溯判斷） ---------- */
 const sma=(a,n)=>{const o=new Array(a.length).fill(null);let s=0;for(let i=0;i<a.length;i++){s+=a[i];if(i>=n)s-=a[i-n];if(i>=n-1)o[i]=s/n}return o};
@@ -436,7 +480,7 @@ function renderSectors(){
   }
   document.getElementById("sectBody").innerHTML=rowsHtml;
   const more=document.getElementById("sectMore");more.hidden=list.length<=12;more.textContent=sectAll?"只看前 12 個族群":`顯示全部 ${list.length} 個族群`;
-  document.querySelectorAll("#sectBody tr").forEach(tr=>{const go=()=>{indFilter=indFilter===tr.dataset.ind?null:tr.dataset.ind;renderSectors();renderSummaryFilter();limit=300;renderTable()};tr.onclick=go;tr.onkeydown=e=>{if(e.key==="Enter")go()}});
+  document.querySelectorAll("#sectBody tr").forEach(tr=>{const go=()=>{indFilter=indFilter===tr.dataset.ind?null:tr.dataset.ind;renderSectors();renderSummaryFilter();limit=300;renderTable();if(indFilter&&isPhone())setView("res")};tr.onclick=go;tr.onkeydown=e=>{if(e.key==="Enter")go()}});
 }
 function renderSummaryFilter(){
   const ch=document.getElementById("activeChips");ch.querySelector(".chip.ind")?.remove();if(!indFilter)return;
@@ -541,6 +585,8 @@ function run(){
   if(state.mode==="two"){const e=ROWS.filter(o=>o.r.status==="entry").length,w=ROWS.filter(o=>o.r.status==="watch").length;
     nb.textContent=e;na.innerHTML=`檔出現進場訊號　<span class="big watch">${w}</span> 檔觀察中　／ ${DATA.length} 檔`}
   else{nb.textContent=ROWS.filter(o=>o.r.pass).length;na.textContent=`／ ${DATA.length} 檔符合${en.length?"":"（尚未勾選條件）"}`}
+  const mc=document.getElementById("mnCount");if(mc)mc.textContent=nb.textContent;
+  const mcd=document.getElementById("mnCond");if(mcd)mcd.textContent=en.length;
   const ch=document.getElementById("activeChips");ch.innerHTML="";
   en.forEach(c=>{let n;
     if(state.mode==="two"&&c.side==="L")n=ROWS.filter(o=>{for(let k=0;k<state.W;k++){const j=o.m.L-k;if(j<1)break;if(ok(c,o.m,j))return true}return false}).length;
@@ -665,12 +711,27 @@ function toast(t){const d=document.createElement("div");d.className="toast";d.te
 
 syncMode();renderPresets();renderPanel();load(makeSample(),{label:"模擬資料（虛構）",sample:true});
 // 同一資料夾有 stock_data.json 時自動載入真實資料
-(async()=>{try{const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),15000);
+/* ---------- 手機 app ---------- */
+const isPhone=()=>matchMedia("(max-width:760px)").matches;
+function setView(v){document.body.dataset.mv=v;document.querySelectorAll(".mnav button").forEach(b=>b.setAttribute("aria-current",b.dataset.mv===v?"page":"false"));try{localStorage.setItem("tw-mv",v)}catch(e){}window.scrollTo(0,0)}
+document.querySelectorAll(".mnav button").forEach(b=>b.onclick=()=>setView(b.dataset.mv));
+setView((()=>{try{return localStorage.getItem("tw-mv")||"res"}catch(e){return "res"}})());
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+let installEvt=null;
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvt=e;document.getElementById("install").hidden=false});
+document.getElementById("install").onclick=async()=>{if(!installEvt)return;installEvt.prompt();await installEvt.userChoice;installEvt=null;document.getElementById("install").hidden=true};
+(()=>{const ios=/iphone|ipad|ipod/i.test(navigator.userAgent),standalone=navigator.standalone||matchMedia("(display-mode: standalone)").matches;
+  let seen=false;try{seen=localStorage.getItem("tw-ioshint")==="1"}catch(e){}
+  if(ios&&!standalone&&!seen&&location.protocol==="https:")document.getElementById("iosHint").hidden=false;
+  document.getElementById("iosHintX").onclick=()=>{document.getElementById("iosHint").hidden=true;try{localStorage.setItem("tw-ioshint","1")}catch(e){}}})();
+
+(async()=>{try{const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),90000);
+  if(location.protocol!=="file:")document.getElementById("src").textContent="正在載入最新資料…";
   const r=await fetch("stock_data.json",{cache:"no-cache",signal:ctl.signal});clearTimeout(t);if(!r.ok)return;
   const js=await r.json();if(!Array.isArray(js.stocks)||!js.stocks.length)return;
   load(js.stocks,{label:`${js.source||"自訂"} · ${js.generated||""} · ${js.stocks.length} 檔`,sample:false});
   document.querySelector(".note").textContent=`資料來源：${js.source||""}（${js.generated||""} 更新）。本工具僅做條件篩選，不構成投資建議。`;
-}catch(e){}})();
+}catch(e){}finally{const src=document.getElementById("src");if(src.textContent==="正在載入最新資料…")src.textContent="模擬資料（虛構）"}})();
 </script>
 
 </body>
