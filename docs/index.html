@@ -1,0 +1,677 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="用月營收、籌碼、均線量能、KD、RSI、MACD 條件篩選台股，含每日族群強弱、族群技術面與左右側兩階段模式。">
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px/1.5 system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>台股領先指標篩選器</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700&display=swap">
+<style>
+/* Layout: 左側條件面板 + 右側結果表；手機改為上下堆疊。台股慣例：紅漲綠跌；左側交易＝藍、右側交易＝琥珀 */
+:root{
+  --bg:#f4f6f8; --panel:#ffffff; --ink:#16202a; --muted:#5a6676; --line:#dbe1e7; --soft:#eef2f5;
+  --accent:#0d5a87; --accent-ink:#ffffff; --accent-soft:#e2eef6;
+  --up:#cf2a2a; --down:#17803a; --warn:#b26a00;
+  --left:#2f5fc4; --right:#b26a00;
+  --ma20:#c27a00; --ma60:#6a4fb3;
+  --f-display:"Noto Serif TC","Songti TC","PMingLiU",serif;
+  --f-body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  --f-num:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e1318; --panel:#151c23; --ink:#e4e9ef; --muted:#93a0ae; --line:#26313c; --soft:#1b242d;
+  --accent:#5aaee0; --accent-ink:#0a1620; --accent-soft:#17303f;
+  --up:#ff6b6b; --down:#3fbf63; --warn:#e3a33a; --left:#7ea4ff; --right:#e3a33a;
+  --ma20:#e5a83b; --ma60:#a48cf0; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1318; --panel:#151c23; --ink:#e4e9ef; --muted:#93a0ae; --line:#26313c; --soft:#1b242d;
+  --accent:#5aaee0; --accent-ink:#0a1620; --accent-soft:#17303f;
+  --up:#ff6b6b; --down:#3fbf63; --warn:#e3a33a; --left:#7ea4ff; --right:#e3a33a;
+  --ma20:#e5a83b; --ma60:#a48cf0; color-scheme:dark}
+html,body{background:var(--bg);color:var(--ink)}
+[hidden]{display:none!important}
+body{font-family:var(--f-body);font-size:14px;line-height:1.5}
+.wrap{max-width:1320px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 40px;display:flex;flex-direction:column;gap:16px}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
+h1{font-family:var(--f-display);font-size:1.6rem;margin:0;letter-spacing:.02em;text-wrap:balance}
+.sub{color:var(--muted);font-size:.85rem;margin-top:2px}
+.src{display:inline-flex;align-items:center;gap:6px;font-size:.8rem;padding:2px 8px;border-radius:4px;background:var(--soft);color:var(--muted)}
+.src.sample{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+button,.btn{font:inherit;font-size:.88rem;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:7px 12px;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+button:hover,.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+button:focus-visible,input:focus-visible,summary:focus-visible,.btn:focus-within,th:focus-visible,tr:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#file{position:absolute;opacity:0;width:1px;height:1px}
+.grid{display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column}
+.mode{padding:12px 14px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+.seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg label{flex:1;text-align:center;padding:6px 4px;cursor:pointer;font-size:.82rem;color:var(--muted);white-space:nowrap}
+.seg input[type=radio]{position:absolute;opacity:0}
+.seg label:has(input[type=radio]:checked){background:var(--accent-soft);color:var(--accent);font-weight:500}
+.seg label:has(input[type=radio]:focus-visible){outline:2px solid var(--accent);outline-offset:-2px}
+.twohint{font-size:.8rem;color:var(--muted);line-height:1.7;background:var(--soft);border-radius:6px;padding:8px 10px}
+.twohint b{font-weight:500}
+.presets{display:flex;flex-wrap:wrap;gap:6px}
+.presets button{font-size:.78rem;padding:4px 9px;border-radius:999px}
+.lbl{font-size:.72rem;letter-spacing:.08em;color:var(--muted)}
+details{border-bottom:1px solid var(--line)}
+details:last-of-type{border-bottom:0}
+summary{list-style:none;cursor:pointer;padding:10px 14px;display:flex;align-items:center;font-weight:700;font-size:.92rem}
+summary::-webkit-details-marker{display:none}
+summary .cnt{font-family:var(--f-num);font-weight:400;font-size:.75rem;color:var(--muted);margin-left:auto}
+summary .cnt.on{color:var(--accent)}
+summary::after{content:"＋";color:var(--muted);font-weight:400;margin-left:8px}
+details[open] summary::after{content:"－"}
+.conds{display:flex;flex-direction:column;gap:2px;padding:0 10px 10px}
+.cond{display:flex;align-items:flex-start;gap:8px;padding:6px 4px;border-radius:5px}
+.cond:has(input[type=checkbox]:checked){background:var(--accent-soft)}
+.cond input[type=checkbox]{margin-top:4px;accent-color:var(--accent);flex:none}
+.cond .t{line-height:1.9;font-size:.87rem}
+.side{display:inline-block;font-size:.68rem;line-height:1.5;padding:0 5px;border-radius:3px;margin-right:6px;vertical-align:1px;border:1px solid currentColor;font-weight:500}
+.side.L{color:var(--left)} .side.R{color:var(--right)} .side.N{color:var(--muted)}
+input.num{font-family:var(--f-num);font-size:.82rem;width:4.2em;padding:1px 4px;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--ink);text-align:right}
+.hint{font-size:.75rem;color:var(--muted);padding:0 14px 12px;line-height:1.7}
+main{display:flex;flex-direction:column;gap:14px;min-width:0}
+.summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 16px}
+.big{font-family:var(--f-num);font-size:1.7rem;font-weight:500;color:var(--accent)}
+.big.watch{color:var(--left);font-size:1.3rem}
+.summary .of{color:var(--muted)}
+.summary .chips{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%}
+.chip{font-size:.75rem;padding:1px 8px;border-radius:999px;background:var(--soft);color:var(--muted);white-space:nowrap}
+.chip.L{box-shadow:inset 2px 0 0 var(--left)} .chip.R{box-shadow:inset 2px 0 0 var(--right)}
+.chip.ok{background:color-mix(in srgb,var(--up) 13%,transparent);color:var(--up)}
+.chip.no{text-decoration:line-through;opacity:.7}
+.chip.entry{background:color-mix(in srgb,var(--right) 18%,transparent);color:var(--right);font-weight:500}
+.chip.watch{background:color-mix(in srgb,var(--left) 15%,transparent);color:var(--left)}
+.tog{margin-left:auto;font-size:.82rem;color:var(--muted);display:flex;align-items:center;gap:6px}
+.tog input{accent-color:var(--accent)}
+.tablebox{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:780px;font-size:.86rem}
+th,td{padding:8px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+th{font-weight:500;color:var(--muted);font-size:.78rem;background:var(--soft);cursor:pointer;user-select:none}
+th.sorted{color:var(--accent)}
+th:first-child,td:first-child{text-align:left}
+td{font-family:var(--f-num);font-variant-numeric:tabular-nums}
+td .nm{font-family:var(--f-body);display:block;font-size:.8rem;color:var(--muted)}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--soft)}
+tbody tr.sel{background:var(--accent-soft)}
+tbody tr.fail td{opacity:.5}
+.up{color:var(--up)} .down{color:var(--down)} .mut{color:var(--muted)}
+.score{display:inline-flex;gap:2px;vertical-align:middle}
+.score i{width:7px;height:12px;border-radius:2px;background:var(--line)}
+.score i.y{background:var(--accent)}
+.more{padding:10px;text-align:center;font-size:.82rem;color:var(--muted)}
+.empty{padding:32px 16px;text-align:center;color:var(--muted)}
+#detail{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.dh{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px}
+.dh h2{margin:0;font-size:1.15rem}
+.dh .px{font-family:var(--f-num);font-size:1.15rem}
+.dh .x{margin-left:auto}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px 16px}
+.stat .k{font-size:.75rem;color:var(--muted)}
+.stat .v{font-family:var(--f-num);font-size:.95rem}
+.chart{width:100%;height:auto;display:block}
+.chart text{font-family:var(--f-num);font-size:10px;fill:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:.75rem;color:var(--muted)}
+.legend span::before{content:"";display:inline-block;width:12px;height:2px;vertical-align:middle;margin-right:4px;background:var(--c)}
+.checks{display:flex;flex-wrap:wrap;gap:6px}
+.note{font-size:.78rem;color:var(--muted);line-height:1.6;margin:0}
+#sectors{background:var(--panel);border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column}
+.sh{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.sh h3{margin:0;font-size:1rem}
+.sh select{font:inherit;font-size:.85rem;font-family:var(--f-num);padding:4px 6px;border:1px solid var(--line);border-radius:5px;background:var(--panel);color:var(--ink)}
+.sh .seg{margin-left:auto}
+.sh .seg.tabs{margin-left:0}
+.heat{border-radius:4px;padding:2px 6px}
+.spark{display:block}
+.idxtag{font-family:var(--f-body);font-size:.75rem;margin-left:6px}
+.scorebar{display:inline-block;width:60px;height:6px;border-radius:3px;background:var(--soft);vertical-align:middle;margin-left:8px;overflow:hidden}
+.scorebar i{display:block;height:100%;background:var(--accent)}
+.sh .seg label{padding:4px 10px}
+.secbox{overflow-x:auto}
+.sect{border-collapse:collapse;width:100%;min-width:640px;font-size:.85rem}
+.sect th,.sect td{padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap;text-align:right}
+.sect th{font-size:.75rem;font-weight:500;color:var(--muted);background:var(--soft);cursor:default}
+.sect th:first-child,.sect td:first-child{text-align:left}
+.sect td{font-family:var(--f-num);font-variant-numeric:tabular-nums}
+.sect td.nmc{font-family:var(--f-body);font-weight:500}
+.sect tbody tr{cursor:pointer}
+.sect tbody tr:hover{background:var(--soft)}
+.sect tbody tr.on{background:var(--accent-soft)}
+.sect tbody tr:last-child td{border-bottom:0}
+.track{position:relative;width:140px;height:10px;display:inline-block;vertical-align:middle}
+.track::before{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--line)}
+.track i{position:absolute;top:0;bottom:0;border-radius:2px}
+.strip{display:inline-flex;gap:3px;vertical-align:middle}
+.strip i{width:12px;height:12px;border-radius:2px;background:var(--soft)}
+.sfoot{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:8px 16px;font-size:.75rem;color:var(--muted);border-top:1px solid var(--line)}
+.chip.ind{background:var(--accent-soft);color:var(--accent);font-weight:500;display:inline-flex;align-items:center;gap:6px}
+.chip.ind button{border:0;background:none;padding:0;color:inherit;font-size:.8rem;cursor:pointer}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:6px;font-size:.85rem;z-index:20;max-width:calc(100% - 32px)}
+@media (prefers-reduced-motion:no-preference){tbody tr{transition:background .12s}}
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>台股領先指標篩選器</h1>
+      <div class="sub">月營收 · 籌碼 · 均線量能 · KD · RSI · MACD　<span id="src" class="src sample">模擬資料</span></div>
+    </div>
+    <div class="actions">
+      <label class="btn primary">載入資料（stock_data.json）<input id="file" type="file" accept=".json,application/json"></label>
+      <button id="export" hidden>匯出結果 CSV</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <aside id="panel">
+      <div class="mode">
+        <div class="lbl">判斷方式</div>
+        <div class="seg">
+          <label><input type="radio" name="mode" id="mode-all" value="all" checked>全部符合</label>
+          <label><input type="radio" name="mode" id="mode-n" value="n">至少 <input class="num" id="minN" type="number" min="1" value="3" style="width:2.6em"> 項</label>
+          <label><input type="radio" name="mode" id="mode-two" value="two">兩階段</label>
+        </div>
+        <div class="twohint" id="twohint" hidden>
+          <b style="color:var(--left)">左側條件</b>在近 <input class="num" id="lookW" type="number" min="1" max="60" value="20" style="width:3em"> 個交易日內曾同時成立 → 列入觀察；<br>
+          觀察名單中<b style="color:var(--right)">右側條件</b>今天全部成立 → 進場訊號。<br>
+          <span class="side N">濾網</span>條件以今天為準，兩階段都要符合。
+        </div>
+        <div class="lbl">快速套用</div>
+        <div class="presets" id="presets"></div>
+        <div class="lbl">顯示條件</div>
+        <div class="seg" id="sidefilter">
+          <label><input type="radio" name="sidef" id="sf-all" value="all" checked>全部</label>
+          <label><input type="radio" name="sidef" id="sf-L" value="L">左側</label>
+          <label><input type="radio" name="sidef" id="sf-R" value="R">右側</label>
+          <label><input type="radio" name="sidef" id="sf-N" value="N">濾網</label>
+        </div>
+      </div>
+      <div id="groups"></div>
+      <div class="hint"><span class="side L">左側</span>逆勢、預判轉折　<span class="side R">右側</span>順勢、確認後進場　<span class="side N">濾網</span>不分方向<br>KD 9 日、RSI 14 日、MACD 12/26/9。籌碼單位為張。條件設定會記在這個瀏覽器。</div>
+    </aside>
+
+    <main>
+      <section id="sectors" hidden>
+        <div class="sh">
+          <h3>族群強弱</h3>
+          <div class="seg tabs" role="radiogroup" aria-label="檢視">
+            <label><input type="radio" name="stab" id="st-day" value="day" checked>每日漲跌</label>
+            <label><input type="radio" name="stab" id="st-tech" value="tech">技術面</label>
+          </div>
+          <select id="sectDate" aria-label="交易日"></select>
+          <div class="seg" id="ssortBox" role="radiogroup" aria-label="排序">
+            <label><input type="radio" name="ssort" id="ss-avg" value="avg" checked>平均漲跌</label>
+            <label><input type="radio" name="ssort" id="ss-upr" value="upr">上漲比例</label>
+          </div>
+        </div>
+        <div class="secbox">
+          <table class="sect">
+            <thead id="sectHead"></thead>
+            <tbody id="sectBody"></tbody>
+          </table>
+        </div>
+        <div class="sfoot"><span id="sectNote"></span><button id="sectMore"></button></div>
+      </section>
+      <div class="summary">
+        <span class="big" id="nPass">0</span><span class="of" id="nAll">檔符合</span>
+        <label class="tog"><input type="checkbox" id="showAll">顯示未符合的股票</label>
+        <div class="chips" id="activeChips"></div>
+      </div>
+      <section id="detail" hidden></section>
+      <div class="tablebox">
+        <table>
+          <thead><tr id="thead"></tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+        <div class="more" id="more" hidden></div>
+        <div class="empty" id="empty" hidden>沒有股票符合目前的條件。可以放寬數值，或改用「至少符合 N 項」。</div>
+      </div>
+      <p class="note">模擬資料只用來示範操作，股名與數字都是虛構的。要篩選真實行情，請在電腦執行 <b>fetch_tw_data.py</b>（資料來自證交所與公開資訊觀測站）產生 stock_data.json，再按「載入資料」。本工具僅做條件篩選，不構成投資建議。</p>
+    </main>
+  </div>
+</div>
+
+<script>
+/* ---------- 指標計算（皆只用到當日以前的資料，可在任一天回溯判斷） ---------- */
+const sma=(a,n)=>{const o=new Array(a.length).fill(null);let s=0;for(let i=0;i<a.length;i++){s+=a[i];if(i>=n)s-=a[i-n];if(i>=n-1)o[i]=s/n}return o};
+const ema=(a,n)=>{const k=2/(n+1),o=[];let e=null;for(let i=0;i<a.length;i++){const v=a[i];if(v==null){o.push(null);continue}e=e==null?v:e+k*(v-e);o.push(e)}return o};
+function kd(h,l,c,n=9){const K=[],D=[];let k=50,d=50;for(let i=0;i<c.length;i++){const s=Math.max(0,i-n+1);let hh=-Infinity,ll=Infinity;for(let j=s;j<=i;j++){if(h[j]>hh)hh=h[j];if(l[j]<ll)ll=l[j]}const rsv=hh===ll?50:(c[i]-ll)/(hh-ll)*100;k=k*2/3+rsv/3;d=d*2/3+k/3;K.push(k);D.push(d)}return{K,D}}
+function rsi(c,n=14){const o=new Array(c.length).fill(null);if(c.length<=n)return o;let g=0,l=0;for(let i=1;i<=n;i++){const d=c[i]-c[i-1];if(d>0)g+=d;else l-=d}g/=n;l/=n;o[n]=l===0?100:100-100/(1+g/l);for(let i=n+1;i<c.length;i++){const d=c[i]-c[i-1];g=(g*(n-1)+Math.max(d,0))/n;l=(l*(n-1)+Math.max(-d,0))/n;o[i]=l===0?100:100-100/(1+g/l)}return o}
+function macd(c){const e12=ema(c,12),e26=ema(c,26),dif=c.map((_,i)=>e12[i]-e26[i]),dea=ema(dif,9),osc=dif.map((v,i)=>v-dea[i]);return{dif,dea,osc}}
+const crossUp=(a,b,i)=>i>0&&a[i-1]!=null&&b[i-1]!=null&&a[i]!=null&&b[i]!=null&&a[i-1]<=b[i-1]&&a[i]>b[i];
+const crossWithin=(a,b,n,i)=>{for(let j=i;j>i-n&&j>0;j--)if(crossUp(a,b,j))return j;return -1};
+const ymShift=(ym,k)=>{let[y,m]=ym.split("-").map(Number);m+=k;while(m<1){m+=12;y--}while(m>12){m-=12;y++}return y+"-"+String(m).padStart(2,"0")};
+const win=(a,i,n)=>i-n+1<0?null:a.slice(i-n+1,i+1);
+const sumWin=(a,i,n)=>{const w=win(a,i,n);if(!w||w.some(v=>v==null))return null;return w.reduce((x,y)=>x+y,0)};
+
+function analyze(s){
+  const px=s.px||[];const c=px.map(r=>r[4]),h=px.map(r=>r[2]),l=px.map(r=>r[3]),v=px.map(r=>r[5]);
+  const L=c.length-1;const dates=px.map(r=>r[0]);
+  const m={id:s.id,name:s.name,industry:s.industry||"未分類",dates,c,h,l,v,L,_sma:{},dIdx:{}};
+  dates.forEach((d,i)=>m.dIdx[d]=i);
+  m.ma5=sm(m,5);m.ma20=sm(m,20);m.ma60=sm(m,60);
+  Object.assign(m,kd(h,l,c));m.rsi=rsi(c);Object.assign(m,macd(c));
+  m.close=c[L];m.chg=L>0?(c[L]/c[L-1]-1)*100:null;
+  // 籌碼對齊到交易日
+  const im={},mm={};(s.inst||[]).forEach(r=>im[r[0]]=r);(s.margin||[]).forEach(r=>mm[r[0]]=r[1]);
+  m.it=dates.map(d=>im[d]?im[d][1]:null);m.fi=dates.map(d=>im[d]?im[d][2]:null);m.mg=dates.map(d=>mm[d]??null);
+  // 月營收
+  m.rmap={};(s.rev||[]).forEach(([ym,val])=>m.rmap[ym]=val);
+  m.months=Object.keys(m.rmap).sort();m.revMonth=m.months[m.months.length-1]||null;
+  m.yoy=revYoy(m,m.revMonth);m.cumYoy=revCum(m,m.revMonth);m.streak=revStreak(m,m.revMonth);
+  return m;
+}
+function sm(m,n){return m._sma[n]||(m._sma[n]=sma(m.c,n))}
+// 第 i 天可得的最新營收月份：每月 10 日前公布上月營收
+function revAt(m,i){if(i===m.L)return m.revMonth;const d=m.dates[i];for(let k=m.months.length-1;k>=0;k--){const ym=m.months[k];if(ymShift(ym,1)+"-10"<=d)return ym}return null}
+function revYoy(m,ym){if(!ym)return null;const a=m.rmap[ym],b=m.rmap[ymShift(ym,-12)];return a!=null&&b?(a/b-1)*100:null}
+function revCum(m,ym){if(!ym)return null;const[Y,M]=ym.split("-").map(Number);let a=0,b=0;for(let i=1;i<=M;i++){const k=Y+"-"+String(i).padStart(2,"0"),p=(Y-1)+"-"+String(i).padStart(2,"0");if(m.rmap[k]==null||!m.rmap[p])return null;a+=m.rmap[k];b+=m.rmap[p]}return b?(a/b-1)*100:null}
+function revStreak(m,ym){if(!ym)return null;let st=0;while(true){const y=revYoy(m,ym);if(y!=null&&y>0){st++;ym=ymShift(ym,-1)}else break}return st}
+
+/* ---------- 條件定義：f(m,p,i) 判斷第 i 個交易日是否成立；side：L 左側、R 右側、N 濾網 ---------- */
+const G=[
+ {g:"月營收",items:[
+  {id:"rev_yoy",side:"N",t:"單月營收年增率 ≥ {x}%",p:{x:20},f:(m,p,i)=>{const y=revYoy(m,revAt(m,i));return y!=null&&y>=p.x}},
+  {id:"rev_cum",side:"N",t:"累計營收年增率 ≥ {x}%",p:{x:10},f:(m,p,i)=>{const y=revCum(m,revAt(m,i));return y!=null&&y>=p.x}},
+  {id:"rev_turn",side:"L",t:"近 {n} 個月內營收年增由負轉正",p:{n:3},f:(m,p,i)=>{const ym=revAt(m,i);if(!ym||!(revYoy(m,ym)>0))return false;for(let k=0;k<p.n;k++){const a=ymShift(ym,-k),b=revYoy(m,ymShift(a,-1)),y=revYoy(m,a);if(y!=null&&b!=null&&y>0&&b<=0)return true}return false}},
+  {id:"rev_streak",side:"R",t:"連續 {n} 個月年增為正",p:{n:3},f:(m,p,i)=>(revStreak(m,revAt(m,i))||0)>=p.n},
+  {id:"rev_high",side:"R",t:"單月營收創近 {n} 個月新高",p:{n:12},f:(m,p,i)=>{const ym=revAt(m,i);if(!ym)return false;const v=m.rmap[ym];for(let k=1;k<p.n;k++){const u=m.rmap[ymShift(ym,-k)];if(u==null||u>v)return false}return true}},
+ ]},
+ {g:"籌碼",items:[
+  {id:"it_days",side:"N",t:"投信近 {n} 日中至少 {k} 日買超",p:{n:5,k:3},f:(m,p,i)=>{const w=win(m.it,i,p.n);return !!w&&w.filter(x=>x>0).length>=p.k}},
+  {id:"it_sum",side:"N",t:"投信近 {n} 日累計買超 ≥ {x} 張",p:{n:10,x:300},f:(m,p,i)=>{const s=sumWin(m.it,i,p.n);return s!=null&&s>=p.x}},
+  {id:"fi_sum",side:"R",t:"外資近 {n} 日累計買超 ≥ {x} 張",p:{n:5,x:0},f:(m,p,i)=>{const s=sumWin(m.fi,i,p.n);return s!=null&&s>0&&s>=p.x}},
+  {id:"margin_down",side:"L",t:"融資餘額近 {n} 日減少 ≥ {x}%",p:{n:10,x:3},f:(m,p,i)=>{const a=m.mg[i-p.n],b=m.mg[i];if(i-p.n<0||!a||b==null)return false;const ch=(b/a-1)*100;return ch<0&&-ch>=p.x}},
+ ]},
+ {g:"均線與量能",items:[
+  {id:"below_ma",side:"L",t:"收盤仍在 {n} 日均線之下",p:{n:60},f:(m,p,i)=>{const a=sm(m,p.n)[i];return a!=null&&m.c[i]<a}},
+  {id:"bias_neg",side:"L",t:"與 {n} 日均線負乖離 ≥ {x}%",p:{n:60,x:8},f:(m,p,i)=>{const a=sm(m,p.n)[i];return a!=null&&(m.c[i]/a-1)*100<=-p.x}},
+  {id:"above_ma",side:"R",t:"收盤站上 {n} 日均線",p:{n:60},f:(m,p,i)=>{const a=sm(m,p.n)[i];return a!=null&&m.c[i]>a}},
+  {id:"ma_bull",side:"R",t:"均線多頭排列（5 > 20 > 60 日）",p:{},f:(m,p,i)=>m.ma60[i]!=null&&m.ma5[i]>m.ma20[i]&&m.ma20[i]>m.ma60[i]},
+  {id:"vol_break",side:"R",t:"成交量 ≥ {n} 日均量 × {x} 倍",p:{n:20,x:1.5},f:(m,p,i)=>{if(i<p.n)return false;let s=0;for(let j=i-p.n;j<i;j++)s+=m.v[j];const avg=s/p.n;return avg>0&&m.v[i]>=avg*p.x}},
+  {id:"liq",side:"N",t:"20 日均量 ≥ {x} 張（流動性）",p:{x:500},f:(m,p,i)=>{const a=(m._vma||(m._vma=sma(m.v,20)))[i];return a!=null&&a>=p.x}},
+ ]},
+ {g:"族群",items:[
+  {id:"sect_score",side:"R",t:"所屬族群技術分數 ≥ {x}",p:{x:60},f:(m,p,i)=>{const x=sectTech(m.dates[i])[m.industry];return !!x&&x.score>=p.x}},
+  {id:"sect_ma",side:"R",t:"所屬族群指數站上 {n} 日均線",p:{n:20},f:(m,p,i)=>{const x=SECT_IDX[m.industry],k=ALLPOS[m.dates[i]];if(!x||k==null)return false;const a=idxMA(m.industry,p.n)[k];return a!=null&&x.val[k]>a}},
+  {id:"sect_rank",side:"R",t:"所屬族群技術分數排名前 {n} 名",p:{n:5},f:(m,p,i)=>{const cur=sectTech(m.dates[i]);const x=cur[m.industry];if(!x)return false;return Object.values(cur).filter(o=>o.score>x.score).length<p.n}},
+ ]},
+ {g:"KD 指標",items:[
+  {id:"kd_low",side:"L",t:"近 {n} 日內在 K < {x} 低檔黃金交叉",p:{n:3,x:30},f:(m,p,i)=>{const j=crossWithin(m.K,m.D,p.n,i);return j>=0&&m.K[j]<p.x}},
+  {id:"kd_cross",side:"R",t:"近 {n} 日內 K 向上穿越 D",p:{n:3},f:(m,p,i)=>crossWithin(m.K,m.D,p.n,i)>=0},
+  {id:"kd_range",side:"N",t:"K 值介於 {a} 到 {b}",p:{a:20,b:80},f:(m,p,i)=>m.K[i]>=p.a&&m.K[i]<=p.b},
+ ]},
+ {g:"RSI 指標",items:[
+  {id:"rsi_os",side:"L",t:"近 {n} 日內 RSI 曾低於 {x}，現已回到其上",p:{n:10,x:30},f:(m,p,i)=>{const w=win(m.rsi,i,p.n);return !!w&&w.every(v=>v!=null)&&Math.min(...w)<p.x&&m.rsi[i]>=p.x}},
+  {id:"rsi_up50",side:"R",t:"近 {n} 日內 RSI 向上突破 50",p:{n:5},f:(m,p,i)=>{for(let j=i;j>i-p.n&&j>0;j--)if(m.rsi[j-1]!=null&&m.rsi[j-1]<=50&&m.rsi[j]>50)return true;return false}},
+  {id:"rsi_range",side:"R",t:"RSI 介於 {a} 到 {b}（強勢區）",p:{a:50,b:75},f:(m,p,i)=>{const r=m.rsi[i];return r!=null&&r>=p.a&&r<=p.b}},
+ ]},
+ {g:"MACD 指標",items:[
+  {id:"osc_shrink",side:"L",t:"柱狀體為負但連續 {n} 日縮短",p:{n:3},f:(m,p,i)=>{const o=m.osc;if(i<p.n||!(o[i]<0))return false;for(let k=0;k<p.n;k++)if(!(o[i-k]>o[i-k-1]))return false;return true}},
+  {id:"macd_cross",side:"R",t:"近 {n} 日內 DIF 向上穿越 MACD",p:{n:5},f:(m,p,i)=>crossWithin(m.dif,m.dea,p.n,i)>=0},
+  {id:"osc_up",side:"R",t:"柱狀體為正且連續 {n} 日放大",p:{n:2},f:(m,p,i)=>{const o=m.osc;if(i<p.n||o[i]<=0)return false;for(let k=0;k<p.n;k++)if(!(o[i-k]>o[i-k-1]))return false;return true}},
+  {id:"dif_pos",side:"R",t:"DIF 在零軸之上",p:{},f:(m,p,i)=>m.dif[i]>0},
+ ]},
+];
+const ALL=G.flatMap(g=>g.items.map(it=>({...it,group:g.g})));
+const SIDE={L:"左側",R:"右側",N:"濾網"};
+const PRESETS=[
+ {name:"營收成長＋投信卡位",mode:"all",on:{rev_yoy:{x:20},rev_streak:{n:2},it_days:{n:5,k:3},liq:{x:500}}},
+ {name:"右側：技術面轉強",mode:"all",on:{above_ma:{n:60},macd_cross:{n:5},rsi_range:{a:50,b:75},vol_break:{n:20,x:1},liq:{x:500}}},
+ {name:"左側：超跌＋營收撐盤",mode:"all",on:{below_ma:{n:60},osc_shrink:{n:2},rev_yoy:{x:0},liq:{x:500}}},
+ {name:"兩階段：低檔轉折 → 站上月線",mode:"two",W:20,on:{below_ma:{n:60},kd_low:{n:3,x:30},above_ma:{n:20},macd_cross:{n:10},liq:{x:500}}},
+ {name:"強勢族群＋個股轉強",mode:"all",on:{sect_score:{x:50},above_ma:{n:20},rsi_range:{a:50,b:75},liq:{x:500}}},
+ {name:"全部清除",on:{}},
+];
+
+/* ---------- 狀態 ---------- */
+const KEY="tw-screener-v2";
+const DEF_ON=["rev_yoy","it_days","above_ma","liq"];
+let state={mode:"all",minN:3,W:20,showAll:false,sideF:"all",conds:{}};
+ALL.forEach(c=>state.conds[c.id]={on:DEF_ON.includes(c.id),p:{...c.p}});
+try{const sv=JSON.parse(localStorage.getItem(KEY)||"null");if(sv&&sv.conds){for(const k of ["mode","minN","W","showAll","sideF"])if(sv[k]!=null)state[k]=sv[k];for(const k in sv.conds)if(state.conds[k])state.conds[k]={on:!!sv.conds[k].on,p:{...state.conds[k].p,...sv.conds[k].p}}}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}};
+
+let DATA=[],selected=null,sortKey="score",sortDir=-1,limit=300;
+let DATES=[],SECT_DATE=null,SECT_CACHE={},sectAll=false,indFilter=null;
+let ALLD=[],ALLPOS={},SECT_IDX={},TECH_CACHE={};
+
+/* ---------- 族群強弱 ---------- */
+const chgAt=(m,d)=>{const i=m.dIdx[d];return i>0?(m.c[i]/m.c[i-1]-1)*100:null};
+function sectStats(d){
+  if(SECT_CACHE[d])return SECT_CACHE[d];
+  const g={};
+  DATA.forEach(m=>{const v=chgAt(m,d);if(v==null)return;(g[m.industry]||(g[m.industry]={name:m.industry,list:[]})).list.push({m,v})});
+  const out={};
+  Object.values(g).forEach(s=>{const n=s.list.length;if(n<2)return;const avg=s.list.reduce((a,x)=>a+x.v,0)/n;const up=s.list.filter(x=>x.v>0).length;
+    const lead=s.list.reduce((a,x)=>x.v>a.v?x:a);out[s.name]={name:s.name,n,avg,up,upr:up/n,lead}});
+  return SECT_CACHE[d]=out;
+}
+/* 族群技術面：成分股達成各技術條件的比例（廣度），與族群等權指數 */
+const TECH=[
+ {k:"m20",t:"站上月線",f:(m,i)=>m.ma20[i]!=null&&m.c[i]>m.ma20[i]},
+ {k:"m60",t:"站上季線",f:(m,i)=>m.ma60[i]!=null&&m.c[i]>m.ma60[i]},
+ {k:"bull",t:"多頭排列",f:(m,i)=>m.ma60[i]!=null&&m.ma5[i]>m.ma20[i]&&m.ma20[i]>m.ma60[i]},
+ {k:"macd",t:"MACD 多方",f:(m,i)=>m.dif[i]!=null&&m.dea[i]!=null&&i>=34&&m.dif[i]>m.dea[i]},
+ {k:"rsi",t:"RSI > 50",f:(m,i)=>m.rsi[i]!=null&&m.rsi[i]>50},
+];
+function buildSectorIndex(){
+  const ds=new Set();DATA.forEach(m=>m.dates.forEach(d=>ds.add(d)));ALLD=[...ds].sort().slice(-160);ALLPOS={};ALLD.forEach((d,i)=>ALLPOS[d]=i);
+  const g={};DATA.forEach(m=>(g[m.industry]||(g[m.industry]=[])).push(m));
+  SECT_IDX={};
+  for(const name in g){if(g[name].length<2)continue;let v=100;const val=[];
+    ALLD.forEach((d,k)=>{if(k>0){let s=0,n=0;for(const m of g[name]){const c=chgAt(m,d);if(c!=null){s+=c;n++}}if(n)v*=1+s/n/100}val.push(v)});
+    SECT_IDX[name]={val,ma20:sma(val,20),ma60:sma(val,60),_ma:{}}}
+}
+function idxMA(name,n){const x=SECT_IDX[name];if(!x)return null;return x._ma[n]||(x._ma[n]=sma(x.val,n))}
+function sectTech(d){
+  if(TECH_CACHE[d])return TECH_CACHE[d];
+  const g={};
+  DATA.forEach(m=>{const i=m.dIdx[d];if(i==null||i<60)return;const s=g[m.industry]||(g[m.industry]={name:m.industry,n:0,c:{}});s.n++;
+    TECH.forEach(t=>{if(t.f(m,i))s.c[t.k]=(s.c[t.k]||0)+1})});
+  const out={};
+  Object.values(g).forEach(s=>{if(s.n<2)return;const pr={};let sum=0;TECH.forEach(t=>{pr[t.k]=(s.c[t.k]||0)/s.n;sum+=pr[t.k]});
+    const x=SECT_IDX[s.name],k=ALLPOS[d];
+    out[s.name]={name:s.name,n:s.n,pr,score:sum/TECH.length*100,idxAbove20:x&&k!=null&&x.ma20[k]!=null?x.val[k]>x.ma20[k]:null,idxAbove60:x&&k!=null&&x.ma60[k]!=null?x.val[k]>x.ma60[k]:null}});
+  return TECH_CACHE[d]=out;
+}
+function spark(name,d){
+  const x=SECT_IDX[name],k=ALLPOS[d];if(!x||k==null)return"";
+  const a=Math.max(0,k-59),v=x.val.slice(a,k+1),ma=x.ma20.slice(a,k+1);const all=[...v,...ma.filter(z=>z!=null)];
+  const lo=Math.min(...all),hi=Math.max(...all),W=120,H=28,X=i=>(i/(v.length-1||1))*(W-4)+2,Y=y=>H-2-(y-lo)/(hi-lo||1)*(H-4);
+  const path=arr=>{let p="";arr.forEach((y,i)=>{if(y==null)return;p+=(p?"L":"M")+X(i).toFixed(1)+","+Y(y).toFixed(1)});return p};
+  const up=v[v.length-1]>=(ma[ma.length-1]??v[0]);
+  return`<svg class="spark" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path d="${path(ma)}" fill="none" stroke="var(--ma20)" stroke-width="1" stroke-dasharray="2 2"/><path d="${path(v)}" fill="none" stroke="${up?"var(--up)":"var(--down)"}" stroke-width="1.5"/></svg>`;
+}
+const heat=p=>`<span class="heat" style="background:color-mix(in srgb,var(--up) ${Math.round(p*45)}%,transparent)">${Math.round(p*100)}%</span>`;
+function renderSectors(){
+  const box=document.getElementById("sectors");if(!DATES.length){box.hidden=true;return}box.hidden=false;
+  const tech=state.sectTab==="tech";
+  document.getElementById("ssortBox").hidden=tech;
+  const sel=document.getElementById("sectDate");
+  sel.innerHTML=DATES.slice().reverse().map(d=>`<option value="${d}" ${d===SECT_DATE?"selected":""}>${d}</option>`).join("");
+  let list,rowsHtml;
+  if(tech){
+    const cur=sectTech(SECT_DATE),isLast=SECT_DATE===DATES[DATES.length-1];
+    list=Object.values(cur).sort((a,b)=>b.score-a.score);
+    document.getElementById("sectHead").innerHTML=`<tr><th>族群</th><th>技術分數</th>${TECH.map(t=>`<th>${t.t}</th>`).join("")}<th>族群指數 · 近 60 日</th><th>符合篩選</th></tr>`;
+    const shown=sectAll?list:list.slice(0,12);
+    rowsHtml=shown.map(s=>{
+      const passN=isLast?ROWS.filter(o=>o.m.industry===s.name&&o.r.pass).length:null;
+      const tag=s.idxAbove20==null?"":s.idxAbove20?`<span class="idxtag up">站上月線${s.idxAbove60?"・季線":""}</span>`:`<span class="idxtag down">月線之下</span>`;
+      return`<tr data-ind="${esc(s.name)}" class="${indFilter===s.name?"on":""}" tabindex="0">
+        <td class="nmc">${esc(s.name)} <span class="mut" style="font-weight:400">${s.n}</span></td>
+        <td>${Math.round(s.score)}<span class="scorebar"><i style="width:${Math.round(s.score)}%"></i></span></td>
+        ${TECH.map(t=>`<td>${heat(s.pr[t.k])}</td>`).join("")}
+        <td style="text-align:left"><span style="display:inline-flex;align-items:center">${spark(s.name,SECT_DATE)}${tag}</span></td>
+        <td>${passN==null?'<span class="mut">—</span>':passN?`<b>${passN}</b> 檔`:'<span class="mut">0</span>'}</td></tr>`}).join("");
+    document.getElementById("sectNote").textContent="技術分數＝成分股達成五項指標比例的平均（0～100）。族群指數＝成分股等權重指數，虛線為月線。「符合篩選」只在最新交易日顯示。點族群可篩選下方結果。";
+  }else{
+    const idx=DATES.indexOf(SECT_DATE),cur=sectStats(SECT_DATE),p5=DATES.slice(Math.max(0,idx-4),idx+1);
+    const key=state.sectSort||"avg";
+    list=Object.values(cur).sort((a,b)=>b[key]-a[key]||b.avg-a.avg);
+    const mx=Math.max(1,...list.map(s=>Math.abs(s.avg)));
+    document.getElementById("sectHead").innerHTML=`<tr><th>族群</th><th style="text-align:center">平均漲跌</th><th></th><th>上漲 / 家數</th><th>近 5 日</th><th>連漲</th><th>領漲股</th></tr>`;
+    const shown=sectAll?list:list.slice(0,12);
+    rowsHtml=shown.map(s=>{
+      const w=Math.abs(s.avg)/mx*50;
+      const bar=`<span class="track"><i style="${s.avg>=0?`left:50%;width:${w}%;background:var(--up)`:`right:50%;width:${w}%;background:var(--down)`}"></i></span>`;
+      const strip=p5.map(d=>{const x=sectStats(d)[s.name];if(!x)return`<i title="${d}"></i>`;const a=Math.min(1,Math.abs(x.avg)/2.5)*.85+.15;
+        return`<i title="${d}　${pct(x.avg)}" style="background:color-mix(in srgb,${x.avg>=0?"var(--up)":"var(--down)"} ${Math.round(a*100)}%,transparent)"></i>`}).join("");
+      let st=0;for(let k=idx;k>=0;k--){const x=sectStats(DATES[k])[s.name];if(x&&x.avg>0)st++;else break}
+      return`<tr data-ind="${esc(s.name)}" class="${indFilter===s.name?"on":""}" tabindex="0">
+        <td class="nmc">${esc(s.name)}</td><td class="${cls(s.avg)}">${pct(s.avg)}</td><td>${bar}</td>
+        <td>${s.up} / ${s.n}<span class="mut">（${Math.round(s.upr*100)}%）</span></td><td><span class="strip">${strip}</span></td>
+        <td>${st?st+" 日":"—"}</td><td><span style="font-family:var(--f-body)">${esc(s.lead.m.name)}</span> <span class="${cls(s.lead.v)}">${pct(s.lead.v)}</span></td></tr>`}).join("");
+    document.getElementById("sectNote").textContent="依證交所產業別分組，各股漲跌幅等權平均。點族群可篩選下方結果。";
+  }
+  document.getElementById("sectBody").innerHTML=rowsHtml;
+  const more=document.getElementById("sectMore");more.hidden=list.length<=12;more.textContent=sectAll?"只看前 12 個族群":`顯示全部 ${list.length} 個族群`;
+  document.querySelectorAll("#sectBody tr").forEach(tr=>{const go=()=>{indFilter=indFilter===tr.dataset.ind?null:tr.dataset.ind;renderSectors();renderSummaryFilter();limit=300;renderTable()};tr.onclick=go;tr.onkeydown=e=>{if(e.key==="Enter")go()}});
+}
+function renderSummaryFilter(){
+  const ch=document.getElementById("activeChips");ch.querySelector(".chip.ind")?.remove();if(!indFilter)return;
+  const all=ROWS.filter(o=>o.m.industry===indFilter),n=all.filter(o=>o.r.pass).length;
+  const s=document.createElement("span");s.className="chip ind";s.innerHTML=`族群：${esc(indFilter)}（${all.length} 檔，${n} 檔符合條件）`;
+  const b=document.createElement("button");b.textContent="✕";b.setAttribute("aria-label","清除族群篩選");b.onclick=()=>{indFilter=null;renderSectors();renderSummaryFilter();renderTable()};
+  s.append(b);ch.prepend(s);
+}
+
+/* ---------- 範例資料（虛構） ---------- */
+function makeSample(){
+  let seed=20261103;const rnd=()=>{seed=(seed*1664525+1013904223)%4294967296;return seed/4294967296};
+  const gauss=()=>{let u=0,v=0;while(!u)u=rnd();while(!v)v=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
+  const inds=["半導體","電子零組件","電腦週邊","通信網路","金融","航運","塑化","鋼鐵","生技","電機"];
+  const days=[];let d=new Date(Date.UTC(2026,10,2));while(days.length<170){const w=d.getUTCDay();if(w&&w<6)days.unshift(d.toISOString().slice(0,10));d=new Date(d-864e5)}
+  const out=[];
+  for(let n=0;n<48;n++){
+    const ind=inds[n%inds.length];const id=String(9101+n);
+    const drift=(rnd()-.42)*.004,late=(rnd()-.4)*.012,vol=.012+rnd()*.018;let p=20+rnd()*400;const baseV=200+rnd()*6000;
+    const turnAt=150+Math.floor(rnd()*16);
+    const px=[];
+    days.forEach((dt,i)=>{const dr=i>turnAt?late:i>110?drift*.5-Math.abs(late)*.6:drift;const o=p;p=Math.max(5,p*(1+dr+gauss()*vol));const hi=Math.max(o,p)*(1+rnd()*vol*.6),lo=Math.min(o,p)*(1-rnd()*vol*.6);
+      const vv=Math.round(baseV*(.6+rnd()*.8)*(i>turnAt&&late>.004?1.8:1));px.push([dt,+o.toFixed(2),+hi.toFixed(2),+lo.toFixed(2),+p.toFixed(2),vv])});
+    const g=(rnd()-.45)*.05,g2=rnd()<.4?Math.abs(g)+.06:g;let r=1e5*(1+rnd()*30);const rev=[];
+    for(let k=26;k>=1;k--){const ym=ymShift("2026-11",-k);const mm=+ym.slice(5);const seas=mm===2?.82:mm===1?1.05:1;r*=1+(k<5?g2:g)+gauss()*.04;rev.push([ym,Math.round(r*seas)])}
+    const inst=days.map((dt,i)=>{const bias=i>turnAt-6?late*20000:drift*8000;return[dt,Math.round((bias+gauss()*150)*(baseV/2000)),Math.round((bias*2+gauss()*600)*(baseV/2000))]});
+    let mg=baseV*8;const margin=days.map((dt,i)=>{mg*=1+(i>110&&i<turnAt?-.004:.001)+gauss()*.01;return[dt,Math.round(mg)]});
+    out.push({id,name:"示範"+ind+String.fromCharCode(65+Math.floor(n/10)),industry:ind,px,rev,inst,margin});
+  }
+  return out;
+}
+
+/* ---------- 篩選 ---------- */
+const enabled=()=>ALL.filter(c=>state.conds[c.id].on);
+const ok=(c,m,i)=>{try{return !!c.f(m,state.conds[c.id].p,i)}catch(e){return false}};
+function evaluate(m,en){
+  const res={};let score=0;for(const c of en){res[c.id]=ok(c,m,m.L);if(res[c.id])score++}
+  const n=en.length;
+  if(state.mode!=="two"){const pass=!n||(state.mode==="all"?score===n:score>=Math.min(state.minN,n));return{res,score,pass,status:pass?"pass":"none"}}
+  const left=en.filter(c=>c.side==="L"),right=en.filter(c=>c.side==="R"),neu=en.filter(c=>c.side==="N");
+  const neuOK=neu.every(c=>res[c.id]);let hit=-1;
+  if(!left.length)hit=m.L;else for(let k=0;k<state.W;k++){const j=m.L-k;if(j<1)break;if(left.every(c=>ok(c,m,j))){hit=j;break}}
+  const rightOK=right.every(c=>res[c.id]);
+  const status=!neuOK||hit<0?"none":right.length&&rightOK?"entry":"watch";
+  const lres={};if(hit>=0)left.forEach(c=>lres[c.id]=true);
+  return{res,score,pass:status!=="none",status,hit,ago:hit>=0?m.L-hit:null,lres};
+}
+
+/* ---------- 格式 ---------- */
+const last=a=>a[a.length-1];
+const fx=(v,d=2)=>v==null||isNaN(v)?"—":v.toFixed(d);
+const pct=v=>v==null?"—":(v>0?"+":"")+v.toFixed(1)+"%";
+const cls=v=>v==null?"mut":v>0?"up":v<0?"down":"";
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmtN=v=>v==null?"—":Math.round(v).toLocaleString("zh-TW");
+const label=c=>{const p=state.conds[c.id].p;return c.t.replace(/\{(\w+)\}/g,(_,k)=>p[k])};
+
+/* ---------- 條件面板 ---------- */
+function renderPanel(){
+  const box=document.getElementById("groups");box.innerHTML="";
+  G.forEach(g=>{
+    const items=g.items.filter(it=>state.sideF==="all"||it.side===state.sideF);if(!items.length)return;
+    const det=document.createElement("details");det.dataset.g=g.g;det.open=state.sideF!=="all"||g.items.some(it=>state.conds[it.id].on)||g.g==="月營收";
+    det.innerHTML=`<summary>${g.g}<span class="cnt"></span></summary>`;
+    const list=document.createElement("div");list.className="conds";
+    items.forEach(it=>{
+      const st=state.conds[it.id];const row=document.createElement("div");row.className="cond";
+      const cb=document.createElement("input");cb.type="checkbox";cb.id="c-"+it.id;cb.checked=st.on;
+      cb.onchange=()=>{st.on=cb.checked;save();updateCounts();run()};
+      const t=document.createElement("label");t.className="t";t.htmlFor=cb.id;
+      const tag=document.createElement("span");tag.className="side "+it.side;tag.textContent=SIDE[it.side];t.append(tag);
+      it.t.split(/(\{\w+\})/).forEach(part=>{const mm=part.match(/^\{(\w+)\}$/);if(!mm){t.append(part);return}
+        const k=mm[1];const inp=document.createElement("input");inp.type="number";inp.className="num";inp.id=`p-${it.id}-${k}`;inp.value=st.p[k];inp.step=String(st.p[k]).includes(".")?"0.1":"1";
+        inp.oninput=()=>{const v=parseFloat(inp.value);if(!isNaN(v)){st.p[k]=v;if(!st.on){st.on=true;cb.checked=true;updateCounts()}save();run()}};
+        t.append(inp)});
+      row.append(cb,t);list.append(row)});
+    det.append(list);box.append(det)});
+  updateCounts();
+}
+function updateCounts(){document.querySelectorAll("#groups details").forEach(d=>{const g=G.find(x=>x.g===d.dataset.g);const on=g.items.filter(it=>state.conds[it.id].on).length;const c=d.querySelector(".cnt");c.textContent=on+"/"+g.items.length;c.classList.toggle("on",on>0)})}
+function renderPresets(){const b=document.getElementById("presets");PRESETS.forEach(p=>{const x=document.createElement("button");x.textContent=p.name;x.onclick=()=>{ALL.forEach(c=>{state.conds[c.id]={on:!!p.on[c.id],p:{...c.p,...(p.on[c.id]||{})}}});if(p.mode)state.mode=p.mode;if(p.W)state.W=p.W;syncMode();save();renderPanel();run();toast("已套用：「"+p.name+"」")};b.append(x)})}
+function syncMode(){document.getElementById("mode-"+state.mode).checked=true;document.getElementById("minN").value=state.minN;document.getElementById("lookW").value=state.W;document.getElementById("showAll").checked=state.showAll;document.getElementById("sf-"+state.sideF).checked=true;document.getElementById("twohint").hidden=state.mode!=="two"}
+
+/* ---------- 結果表 ---------- */
+const RANK={entry:3,watch:2,pass:1,none:0};
+const COLS=[
+ {k:"id",t:"股票",v:m=>+m.id||m.id},
+ {k:"close",t:"收盤",v:m=>m.close},
+ {k:"chg",t:"漲跌",v:m=>m.chg},
+ {k:"yoy",t:"營收年增",v:m=>m.yoy},
+ {k:"it5",t:"投信 5 日",v:m=>sumWin(m.it,m.L,5)},
+ {k:"k",t:"K / D",v:m=>last(m.K)},
+ {k:"rsi",t:"RSI",v:m=>last(m.rsi)},
+ {k:"osc",t:"MACD 柱",v:m=>last(m.osc)},
+ {k:"score",t:"符合",v:(m,r)=>state.mode==="two"?RANK[r.status]*1000-(r.ago||0):r.score},
+];
+let ROWS=[];
+function run(){
+  const en=enabled();
+  ROWS=DATA.map(m=>({m,r:evaluate(m,en)}));
+  const nb=document.getElementById("nPass"),na=document.getElementById("nAll");
+  if(state.mode==="two"){const e=ROWS.filter(o=>o.r.status==="entry").length,w=ROWS.filter(o=>o.r.status==="watch").length;
+    nb.textContent=e;na.innerHTML=`檔出現進場訊號　<span class="big watch">${w}</span> 檔觀察中　／ ${DATA.length} 檔`}
+  else{nb.textContent=ROWS.filter(o=>o.r.pass).length;na.textContent=`／ ${DATA.length} 檔符合${en.length?"":"（尚未勾選條件）"}`}
+  const ch=document.getElementById("activeChips");ch.innerHTML="";
+  en.forEach(c=>{let n;
+    if(state.mode==="two"&&c.side==="L")n=ROWS.filter(o=>{for(let k=0;k<state.W;k++){const j=o.m.L-k;if(j<1)break;if(ok(c,o.m,j))return true}return false}).length;
+    else n=ROWS.filter(o=>o.r.res[c.id]).length;
+    const s=document.createElement("span");s.className="chip "+c.side;s.textContent=`${label(c)}${state.mode==="two"&&c.side==="L"?`（近 ${state.W} 日）`:""}：${n} 檔`;ch.append(s)});
+  renderSummaryFilter();renderSectors();limit=300;renderTable();if(selected)renderDetail(selected);
+}
+function renderTable(){
+  const th=document.getElementById("thead");th.innerHTML="";
+  COLS.forEach(c=>{const e=document.createElement("th");e.textContent=(c.k==="score"&&state.mode==="two"?"狀態":c.t)+(sortKey===c.k?(sortDir>0?" ↑":" ↓"):"");if(sortKey===c.k)e.className="sorted";e.tabIndex=0;
+    const go=()=>{if(sortKey===c.k)sortDir=-sortDir;else{sortKey=c.k;sortDir=c.k==="id"?1:-1}renderTable()};e.onclick=go;e.onkeydown=ev=>{if(ev.key==="Enter")go()};th.append(e)});
+  const col=COLS.find(c=>c.k===sortKey);const n=enabled().length;
+  let rows=indFilter?ROWS.filter(o=>o.m.industry===indFilter):ROWS.filter(o=>state.showAll||o.r.pass);
+  rows.sort((a,b)=>{if(a.r.pass!==b.r.pass)return a.r.pass?-1:1;const x=col.v(a.m,a.r),y=col.v(b.m,b.r);if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;return (x>y?1:x<y?-1:0)*sortDir});
+  const shown=rows.slice(0,limit);
+  const tb=document.getElementById("tbody");
+  tb.innerHTML=shown.map(({m,r})=>{const it5=sumWin(m.it,m.L,5);
+    let st;
+    if(state.mode==="two")st=r.status==="entry"?`<span class="chip entry">進場訊號</span>`:r.status==="watch"?`<span class="chip watch">觀察中 · 左側 ${r.ago===0?"今天":r.ago+" 日前"}</span>`:`<span class="mut">—</span>`;
+    else st=n?`<span class="score">${Array.from({length:n},(_,i)=>`<i class="${i<r.score?"y":""}"></i>`).join("")}</span> ${r.score}/${n}`:"—";
+    return `<tr data-id="${esc(m.id)}" class="${r.pass?"":"fail"} ${selected===m.id?"sel":""}" tabindex="0">
+    <td>${esc(m.id)}<span class="nm">${esc(m.name)} · ${esc(m.industry)}</span></td>
+    <td>${fx(m.close)}</td><td class="${cls(m.chg)}">${pct(m.chg)}</td>
+    <td class="${cls(m.yoy)}">${pct(m.yoy)}</td><td class="${cls(it5)}">${fmtN(it5)}</td>
+    <td>${fx(last(m.K),0)} / ${fx(last(m.D),0)}</td><td>${fx(last(m.rsi),1)}</td>
+    <td class="${cls(last(m.osc))}">${fx(last(m.osc))}</td><td>${st}</td></tr>`}).join("");
+  document.getElementById("empty").hidden=rows.length>0;
+  const more=document.getElementById("more");more.hidden=rows.length<=limit;
+  if(rows.length>limit){more.innerHTML=`只顯示前 ${limit} 檔，共 ${rows.length} 檔。 `;const b=document.createElement("button");b.textContent="再顯示 300 檔";b.onclick=()=>{limit+=300;renderTable()};more.append(b)}
+  tb.querySelectorAll("tr").forEach(tr=>{const open=()=>{selected=tr.dataset.id;renderDetail(selected);renderTable();document.getElementById("detail").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"nearest"})};tr.onclick=open;tr.onkeydown=e=>{if(e.key==="Enter")open()}});
+}
+
+/* ---------- 個股明細與圖表 ---------- */
+function renderDetail(id){
+  const o=ROWS.find(x=>x.m.id===id);const box=document.getElementById("detail");if(!o){box.hidden=true;return}
+  const {m,r}=o;box.hidden=false;const two=state.mode==="two";
+  const it10=sumWin(m.it,m.L,10),fi10=sumWin(m.fi,m.L,10);
+  const mg=m.L>=10&&m.mg[m.L-10]&&m.mg[m.L]!=null?(m.mg[m.L]/m.mg[m.L-10]-1)*100:null;
+  const stats=[["資料日期",m.dates[m.L]||"—"],["最新營收月份",m.revMonth||"—"],["單月營收年增",pct(m.yoy)],["累計營收年增",pct(m.cumYoy)],["連續年增月數",m.streak!=null?m.streak+" 個月":"—"],
+    ["投信 10 日",fmtN(it10)+" 張"],["外資 10 日",fmtN(fi10)+" 張"],["融資 10 日",pct(mg)],["MA20 / MA60",fx(last(m.ma20),1)+" / "+fx(last(m.ma60),1)],["DIF / MACD",fx(last(m.dif))+" / "+fx(last(m.dea))]];
+  const chips=enabled().map(c=>{const pass=two&&c.side==="L"?!!r.lres[c.id]:r.res[c.id];
+    const when=two&&c.side==="L"?(pass?`（${m.dates[r.hit]}）`:`（近 ${state.W} 日未出現）`):"";
+    return `<span class="chip ${c.side} ${pass?"ok":"no"}">${pass?"✓":"✗"} ${SIDE[c.side]}｜${esc(label(c))}${when}</span>`}).join("");
+  const stTag=two?(r.status==="entry"?'<span class="chip entry">進場訊號</span>':r.status==="watch"?'<span class="chip watch">觀察中</span>':""):"";
+  box.innerHTML=`<div class="dh"><h2>${esc(m.id)} ${esc(m.name)}</h2><span class="px ${cls(m.chg)}">${fx(m.close)}　${pct(m.chg)}</span>${m.industry?`<span class="chip">${esc(m.industry)}</span>`:""}${stTag}<button class="x" id="closeD">關閉</button></div>
+  <div class="checks">${chips||'<span class="chip">尚未勾選條件</span>'}</div>
+  <div class="stats">${stats.map(([k,v])=>`<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("")}</div>
+  <div class="legend"><span style="--c:var(--ink)">收盤</span><span style="--c:var(--ma20)">MA20 / K</span><span style="--c:var(--ma60)">MA60 / D</span><span style="--c:var(--accent)">RSI · DIF</span>${two&&r.hit>=0&&r.hit<m.L?'<span style="--c:var(--left)">左側訊號日</span>':""}</div>
+  ${chart(m,two&&r.hit>=0&&r.hit<m.L?r.hit:null)}
+  ${revChart(m)}`;
+  document.getElementById("closeD").onclick=()=>{selected=null;box.hidden=true;renderTable()};
+}
+function chart(m,mark){
+  const N=Math.min(100,m.c.length),s=m.c.length-N,W=640,pl=6,pr=44,cw=W-pl-pr;
+  const X=i=>pl+(i/(N-1||1))*cw;
+  const panels=[{h:170},{h:60},{h:60},{h:70}];let y0=8;const gap=16;const top0=y0;
+  let svg="";
+  const line=(arr,lo,hi,top,h,color,w=1.4)=>{let d="";for(let i=0;i<N;i++){const v=arr[s+i];if(v==null)continue;const y=top+h-(v-lo)/(hi-lo||1)*h;d+=(d?"L":"M")+X(i).toFixed(1)+","+y.toFixed(1)}return d?`<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}"/>`:""};
+  const frame=(top,h,ticks,lo,hi)=>ticks.map((t,k)=>{const y=top+h-(t-lo)/(hi-lo||1)*h;return`<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" stroke="var(--line)" stroke-dasharray="${k===0||k===ticks.length-1?"":"2 3"}"/><text x="${W-pr+4}" y="${y+3}">${Math.abs(t)<10&&t%1?t.toFixed(2):Math.round(t)}</text>`}).join("");
+  const seg=[...m.c.slice(s),...m.ma20.slice(s),...m.ma60.slice(s)].filter(v=>v!=null);let lo=Math.min(...seg),hi=Math.max(...seg);const pad=(hi-lo)*.06;lo-=pad;hi+=pad;
+  let p=panels[0];
+  svg+=frame(y0,p.h,[lo+(hi-lo)*.05,(lo+hi)/2,hi-(hi-lo)*.05],lo,hi)+line(m.ma60,lo,hi,y0,p.h,"var(--ma60)")+line(m.ma20,lo,hi,y0,p.h,"var(--ma20)")+line(m.c,lo,hi,y0,p.h,"var(--ink)",1.8);
+  const ly=y0+p.h-(m.close-lo)/(hi-lo)*p.h;svg+=`<circle cx="${X(N-1)}" cy="${ly}" r="3" fill="var(--ink)"/>`;
+  svg+=`<text x="${pl}" y="${y0+10}">收盤 · 近 ${N} 日</text>`;y0+=p.h+gap;
+  p=panels[1];svg+=frame(y0,p.h,[0,20,80,100],0,100)+line(m.K,0,100,y0,p.h,"var(--ma20)")+line(m.D,0,100,y0,p.h,"var(--ma60)")+`<text x="${pl}" y="${y0+10}">KD 9</text>`;y0+=p.h+gap;
+  p=panels[2];svg+=frame(y0,p.h,[0,30,50,70,100],0,100)+line(m.rsi,0,100,y0,p.h,"var(--accent)")+`<text x="${pl}" y="${y0+10}">RSI 14</text>`;y0+=p.h+gap;
+  p=panels[3];const ms=[...m.osc.slice(s),...m.dif.slice(s),...m.dea.slice(s)].filter(v=>v!=null);const mx=Math.max(...ms.map(Math.abs))||1;
+  const zy=y0+p.h/2,bw=Math.max(1.5,cw/N*.6);
+  for(let i=0;i<N;i++){const v=m.osc[s+i];if(v==null)continue;const hh=v/mx*p.h/2;svg+=`<rect x="${(X(i)-bw/2).toFixed(1)}" y="${(hh>0?zy-hh:zy).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.abs(hh).toFixed(1)}" fill="${v>0?"var(--up)":"var(--down)"}" opacity=".55"/>`}
+  svg+=frame(y0,p.h,[-mx,0,mx],-mx,mx)+line(m.dif,-mx,mx,y0,p.h,"var(--accent)")+line(m.dea,-mx,mx,y0,p.h,"var(--ma60)")+`<text x="${pl}" y="${y0+10}">MACD 12/26/9</text>`;y0+=p.h;
+  if(mark!=null&&mark>=s){const x=X(mark-s);svg=`<line x1="${x}" x2="${x}" y1="${top0}" y2="${y0}" stroke="var(--left)" stroke-dasharray="3 3" stroke-width="1.2"/><text x="${x>W-pr-70?x-4:x+4}" y="${top0+22}" text-anchor="${x>W-pr-70?"end":"start"}" style="fill:var(--left)">左側 ${m.dates[mark].slice(5)}</text>`+svg}
+  svg+=`<text x="${pl}" y="${y0+14}">${m.dates[s]||""}</text><text x="${W-pr}" y="${y0+14}" text-anchor="end">${m.dates[m.L]||""}</text>`;
+  return `<svg class="chart" viewBox="0 0 ${W} ${y0+20}" role="img" aria-label="${esc(m.name)} 價格與技術指標">${svg}</svg>`;
+}
+function revChart(m){
+  if(!m.revMonth)return"";
+  const months=[];for(let k=12;k>=0;k--)months.push(ymShift(m.revMonth,-k));
+  const ys=months.map(ym=>revYoy(m,ym));if(ys.every(v=>v==null))return"";
+  const W=640,H=120,pl=6,pr=44,top=10,h=H-34,cw=W-pl-pr,mx=Math.max(10,...ys.filter(v=>v!=null).map(Math.abs));
+  const zy=top+h/2,bw=cw/months.length*.62;let s="";
+  s+=`<line x1="${pl}" x2="${W-pr}" y1="${zy}" y2="${zy}" stroke="var(--line)"/><text x="${W-pr+4}" y="${top+6}">+${mx.toFixed(0)}%</text><text x="${W-pr+4}" y="${zy+3}">0</text><text x="${W-pr+4}" y="${top+h}">-${mx.toFixed(0)}%</text>`;
+  months.forEach((ym,i)=>{const v=ys[i];const cx=pl+(i+.5)*cw/months.length;if(v!=null){const hh=v/mx*h/2;s+=`<rect x="${(cx-bw/2).toFixed(1)}" y="${(hh>0?zy-hh:zy).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.abs(hh).toFixed(1)}" fill="${v>0?"var(--up)":"var(--down)"}" opacity="${i===months.length-1?1:.6}"/>`}
+    if(i%3===0||i===months.length-1)s+=`<text x="${cx}" y="${H-6}" text-anchor="middle">${ym.slice(2).replace("-","/")}</text>`});
+  return `<div class="lbl">月營收年增率 · 近 13 個月</div><svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="月營收年增率">${s}</svg>`;
+}
+
+/* ---------- 載入與匯出 ---------- */
+function load(stocks,meta){DATA=stocks.filter(s=>s.px&&s.px.length>30).map(analyze);selected=null;indFilter=null;SECT_CACHE={};TECH_CACHE={};buildSectorIndex();
+  const ds=new Set();DATA.forEach(m=>m.dates.slice(-21).forEach(d=>ds.add(d)));DATES=[...ds].sort().slice(-20);SECT_DATE=DATES[DATES.length-1]||null;renderSectors();
+  const src=document.getElementById("src");src.textContent=meta.label;src.classList.toggle("sample",!!meta.sample);
+  document.getElementById("detail").hidden=true;run()}
+document.getElementById("file").onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  try{const js=JSON.parse(await f.text());if(!Array.isArray(js.stocks))throw new Error("檔案裡沒有 stocks 欄位");
+    load(js.stocks,{label:`${js.source||"自訂"} · ${js.generated||""} · ${js.stocks.length} 檔`,sample:false});toast(`已載入 ${DATA.length} 檔股票`)}
+  catch(err){toast("無法讀取這個檔案："+err.message+"。請選 fetch_tw_data.py 產生的 stock_data.json。")}
+  e.target.value=""};
+document.querySelectorAll('input[name=mode]').forEach(r=>r.onchange=()=>{state.mode=r.value;syncMode();save();run()});
+document.querySelectorAll('input[name=sidef]').forEach(r=>r.onchange=()=>{state.sideF=r.value;save();renderPanel()});
+document.getElementById("minN").oninput=e=>{const v=parseInt(e.target.value);if(v>0){state.minN=v;state.mode="n";syncMode();save();run()}};
+document.getElementById("lookW").oninput=e=>{const v=parseInt(e.target.value);if(v>0&&v<=60){state.W=v;save();run()}};
+document.getElementById("sectDate").onchange=e=>{SECT_DATE=e.target.value;renderSectors()};
+document.querySelectorAll('input[name=ssort]').forEach(r=>r.onchange=()=>{state.sectSort=r.value;save();renderSectors()});
+document.getElementById("sectMore").onclick=()=>{sectAll=!sectAll;renderSectors()};
+if(state.sectSort==="upr")document.getElementById("ss-upr").checked=true;
+if(state.sectTab==="tech")document.getElementById("st-tech").checked=true;
+document.querySelectorAll('input[name=stab]').forEach(r=>r.onchange=()=>{state.sectTab=r.value;save();renderSectors()});
+document.getElementById("showAll").onchange=e=>{state.showAll=e.target.checked;save();renderTable()};
+function toast(t){const d=document.createElement("div");d.className="toast";d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),3200)}
+
+(async()=>{
+  // 在 Claude 裡用 downloads 能力；一般網站（例如 GitHub Pages）直接用瀏覽器下載
+  const dl=window.claude?.use?await window.claude.use("downloads"):{save:async({filename,data})=>{const u=URL.createObjectURL(new Blob([data],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=u;a.download=filename;a.hidden=true;document.body.append(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(u)},5000)}};
+  if(!dl)return;const b=document.getElementById("export");b.hidden=false;
+  b.onclick=async()=>{const en=enabled();const two=state.mode==="two";
+    const head=["代號","名稱","產業","收盤","漲跌%","營收年增%","累計年增%","投信5日(張)","K","D","RSI","MACD柱",two?"狀態":"符合數",...(two?["左側訊號日"]:[]),...en.map(c=>SIDE[c.side]+"："+label(c))];
+    const q=v=>{const s=v==null?"":String(v);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+    const rows=ROWS.filter(o=>o.r.pass&&(!indFilter||o.m.industry===indFilter)).map(({m,r})=>[m.id,m.name,m.industry,fx(m.close),fx(m.chg),fx(m.yoy,1),fx(m.cumYoy,1),sumWin(m.it,m.L,5),fx(last(m.K),1),fx(last(m.D),1),fx(last(m.rsi),1),fx(last(m.osc),3),
+      two?(r.status==="entry"?"進場訊號":"觀察中"):r.score,...(two?[r.hit>=0?m.dates[r.hit]:""]:[]),...en.map(c=>(two&&c.side==="L"?r.lres[c.id]:r.res[c.id])?"Y":"")]);
+    const csv="﻿"+[head,...rows].map(r=>r.map(q).join(",")).join("\n");
+    try{await dl.save({filename:`tw_screener_${new Date().toISOString().slice(0,10)}.csv`,data:csv});toast("已存檔")}
+    catch(e){if(e&&e.code!=="declined")toast("無法匯出："+(e.message||e.code))}}})();
+
+syncMode();renderPresets();renderPanel();load(makeSample(),{label:"模擬資料（虛構）",sample:true});
+// 同一資料夾有 stock_data.json 時自動載入真實資料
+(async()=>{try{const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),15000);
+  const r=await fetch("stock_data.json",{cache:"no-cache",signal:ctl.signal});clearTimeout(t);if(!r.ok)return;
+  const js=await r.json();if(!Array.isArray(js.stocks)||!js.stocks.length)return;
+  load(js.stocks,{label:`${js.source||"自訂"} · ${js.generated||""} · ${js.stocks.length} 檔`,sample:false});
+  document.querySelector(".note").textContent=`資料來源：${js.source||""}（${js.generated||""} 更新）。本工具僅做條件篩選，不構成投資建議。`;
+}catch(e){}})();
+</script>
+
+</body>
+</html>

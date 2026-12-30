@@ -1,0 +1,58 @@
+name: 更新台股資料並發布網頁
+
+on:
+  schedule:
+    - cron: "37 14 * * 1-5"   # UTC 14:37 ＝ 台北時間週一至週五 22:37（融資資料約 21:30 公布）
+  workflow_dispatch:          # 也可以在 Actions 頁面手動執行
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安裝套件
+        run: pip install -r requirements.txt
+
+      - name: 還原資料快取（只補抓新交易日）
+        uses: actions/cache@v4
+        with:
+          path: tw_cache
+          key: tw-cache-${{ github.run_id }}
+          restore-keys: tw-cache-
+
+      - name: 抓取證交所資料
+        continue-on-error: true   # 抓不到資料時網頁照樣發布（顯示模擬資料）
+        env:
+          TZ: Asia/Taipei
+        run: python fetch_tw_data.py --out docs/stock_data.json
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

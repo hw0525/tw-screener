@@ -1,0 +1,4 @@
+tw_cache/
+stock_data.json
+docs/stock_data.json
+__pycache__/
